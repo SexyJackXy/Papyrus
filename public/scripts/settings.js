@@ -61,6 +61,7 @@
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    loadUpcomingPlans()
     if (document.getElementById('Save')) {
       initSettingsPage()
     }
