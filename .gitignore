@@ -24,6 +24,8 @@ compile_commands.json
 .envrc
 
 #Folder created by the programm
+dailySchedule/
+temporarySchedule/
 structuredSeating/
 exportedPersons/
 classifications/
