@@ -2,16 +2,16 @@
 <html lang="de">
 
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta charset="utf-8">
-    <!-- <meta http-equiv="refresh" content="60" /> -->
-    <link rel="stylesheet" href="../styles/frame.css">
-    <link rel="stylesheet" href="../styles/responsiveStyle.css">
-    <link rel="stylesheet" href="../styles/catering.css">
-    <title>Papyrus</title>
-    <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
-    <script src="../scripts/core.js"></script>
-    <script src="../scripts/vesperListe.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <!-- <meta http-equiv="refresh" content="60" /> -->
+  <link rel="stylesheet" href="../styles/frame.css">
+  <link rel="stylesheet" href="../styles/responsiveStyle.css">
+  <link rel="stylesheet" href="../styles/catering.css">
+  <title>Papyrus</title>
+  <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
+  <script src="../scripts/core.js"></script>
+  <script src="../scripts/vesperListe.js"></script>
 </head>
 
 <body style="height: 100vh;">
@@ -27,9 +27,9 @@
       <h1 style="text-decoration: none;color: var(--color-text-on-primary);margin: 0;padding: 0;">Papyrus</h1>
     </div>
     <div class="navBar">
-      <!-- <a href="catering.html">
+      <a href="catering.html">
         <img src="../img/restaurant.png" alt="Versperliste" class="navLogo">
-      </a> -->
+      </a>
       <a href="dashboard.html">
         <img src="../img/hauptmenu.png" alt="Hauptmenü" class="navLogo">
       </a>
@@ -47,21 +47,8 @@
 
   <main class="container" style="width: 100%;">
     <h2>Vesperliste</h2>
-
-    <table class="bestellListe">
-      <tr class="tableHead">
-        <th>Name</th>
-        <th>Nachname</th>
-        <th>Bestellung</th>
-        <th>Anzahl</th>
-      </tr>
-      <tr class="tableRow" id="row" style="display: none;">
-        <td><input type="text" id="forName"></td>
-        <td><input type="text" id="surrName"></td>
-        <td><input type="text" id="food"></td>
-        <td><input type="number" id="orderCount"></td>
-      </tr>
-    </table>
+    
+    <div class="orderListNames" id="nameList"></div>
 
     <div class="no-print" id="addTabelRow">
       <img src="../img/plus.png" alt="+">
