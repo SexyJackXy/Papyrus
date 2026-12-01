@@ -175,9 +175,9 @@ function pickPlanFile(today) {
 async function refreshCheck() {
   var dateToDay = formatDateGerman(new Date())
 
-  console.log('refreshCheck läuft', new Date().toLocaleTimeString(), '| zuletzt geladen:', LAST_LOADED_DAY, "Heute haben wir den", dateToDay, LAST_LOADED_FILE)
-
   if (LAST_LOADED_DAY === dateToDay) return
+
+  console.log('refreshCheck läuft', new Date().toLocaleTimeString(), '| zuletzt geladen:', LAST_LOADED_DAY, "Heute haben wir den", dateToDay, LAST_LOADED_FILE)
 
   var pick = pickPlanFile(new Date())
   if (!pick) return
