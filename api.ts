@@ -1,75 +1,110 @@
-// server.js
-require('dotenv').config()
+// api.ts
+import express, { Response } from 'express'
+import path from 'path'
+import fs from 'fs'
+import bcrypt from 'bcrypt'
+import rateLimit from 'express-rate-limit'
+import 'express-session'
+import { extractShiftFromPdf } from './public/scripts/pdfExtractor'
+import { getUserByUsername, getNamesForUser, createUser, addNameToUser } from './db'
 
-var express = require('express')
-var path = require('path')
-var fs = require('fs')
-var scheduleHelpers = require('./helpers/scheduleHelper.js')
-var bcrypt = require('bcrypt')
-var session = require('express-session')
-var SQLiteStore = require('connect-sqlite3')(session)
-var { extractShiftFromPdf } = require('./public/scripts/pdfExtractor')
-var { getUserByUsername, getNamesForUser, createUser, addNameToUser } = require('./db')
+// Session-Felder, die beim Login gesetzt werden (gilt projektweit, auch für server.ts)
+declare module 'express-session' {
+  interface SessionData {
+    userId: number
+    username: string
+  }
+}
 
-var app = express()
-var LAST_LOADED_DAY = null
-var LAST_LOADED_FILE = null
-var SETTINGS_PATH = path.join(__dirname, 'public', 'globalVariables', 'settings.json')
-var MULTI_ROLES = ['Frei', 'Used']
-var IGNORE_ROLES = ['Wäsche', 'Getränke', 'ZAW', 'ZSW', 'KFZ', 'Abrufschicht', 'Kantine2', 'Kantine1', 'BvD', 'Schichtführer']
-var UPCOMMING_PLANS_DIR = path.join(__dirname, 'data', 'upcomming-plans')
-var MONATE = "januar,februar,märz,april,mai,juni,juli,august,september,oktober,november,dezember".split(",")
-var PUBLIC_PATHS = new Set([
-  '/',
-  '/views/dashboard.html',
-  '/views/login.html',
-  '/views/alternativPlanes/activityPlan.html',
-  '/views/alternativPlanes/temporaryPlan.html',
-  '/views/alternativPlanes/futurePlans.html',
-  '/views/shiftSchedule.html',
-  '/views/catering.html',
-  '/views/index.html'
-])
+const router = express.Router()
 
-function formatDateGerman(timestamp) {
-  var date = new Date(timestamp);
-  var monate = [
+// ---- Typen ----------------------------------------------------------------
+
+/** Ein Eintrag im Tagesplan (siehe schedules/dailySchedule/current.json). */
+interface ShiftEntry {
+  role: string
+  name: string
+  present?: string
+}
+
+interface ShiftChange {
+  vorher: ShiftEntry
+  nachher: ShiftEntry
+}
+
+interface ScheduleDiff {
+  merged: ShiftEntry[]
+  neu: ShiftEntry[]
+  geaendert: ShiftChange[]
+  geloescht: ShiftEntry[]
+}
+
+interface ActivityDiff {
+  neu: ShiftEntry[]
+  geaendert: ShiftChange[]
+  geloescht: ShiftEntry[]
+  curData: ShiftEntry[]
+}
+
+interface PlanPick {
+  file: string
+  isToday: boolean
+}
+
+/** Eintrag in exportedPersons.json – Struktur kommt vom Client. */
+interface ExportedPerson {
+  department?: string
+  name?: string
+  [key: string]: unknown
+}
+
+// ---- Hilfsfunktionen ------------------------------------------------------
+
+function sendError(res: Response, err: unknown): void {
+  console.error(err)
+  res.status(500).json({ success: false, error: err instanceof Error ? err.message : String(err) })
+}
+
+/** pdfExtractor.js ist JS und liefert object[] – hier auf ShiftEntry[] festgelegt. */
+async function extractShift(buffer: Buffer): Promise<ShiftEntry[]> {
+  return (await extractShiftFromPdf(buffer)) as ShiftEntry[]
+}
+
+// ---- Zustand & Konstanten -------------------------------------------------
+
+let LAST_LOADED_DAY: string | null = null
+let LAST_LOADED_FILE: string | null = null
+const SETTINGS_PATH = path.join(__dirname, 'public', 'globalVariables', 'settings.json')
+const MULTI_ROLES = ['Frei', 'Used']
+const IGNORE_ROLES = ['Wäsche', 'Getränke', 'ZAW', 'ZSW', 'KFZ', 'Abrufschicht', 'Kantine2', 'Kantine1', 'BvD', 'Schichtführer']
+const UPCOMMING_PLANS_DIR = path.join(__dirname, 'data', 'upcomming-plans')
+const MONATE = "januar,februar,märz,april,mai,juni,juli,august,september,oktober,november,dezember".split(",")
+let YESTERDAY_CACHE: { file: string | null; data: ShiftEntry[] | null } = { file: null, data: null }
+
+function formatDateGerman(timestamp: Date | number | string): string {
+  const date = new Date(timestamp);
+  const monate = [
     "Januar", "Februar", "März", "April", "Mai", "Juni",
     "Juli", "August", "September", "Oktober", "November", "Dezember"
   ];
-  var tag = String(date.getDate()).padStart(2, '0');
-  var monat = monate[date.getMonth()];
-  var jahr = date.getFullYear();
+  const tag = String(date.getDate()).padStart(2, '0');
+  const monat = monate[date.getMonth()];
+  const jahr = date.getFullYear();
   return `${tag} ${monat} ${jahr}`;
 }
 
-function isPublicRequest(req) {
-  if (PUBLIC_PATHS.has(req.path)) return true
-  // Statische Assets (CSS, Bilder, Client-Scripts) müssen immer ladbar sein,
-  // sonst kann die Login-Seite selbst nicht gerendert werden.
-  if (
-    req.path.startsWith('/styles/') ||
-    req.path.startsWith('/img/') ||
-    req.path.startsWith('/scripts/') ||
-    req.path.startsWith('/upcoming-plans/')
-  ) {
-    return true
-  }
-  return false
-}
-
-function findMatch(list, item) {
+function findMatch(list: ShiftEntry[], item: ShiftEntry): number {
   return MULTI_ROLES.includes(item.role)
     ? list.findIndex(x => x.role === item.role && x.name === item.name)
     : list.findIndex(x => x.role === item.role)
 }
 
-function diffSchedule(currentdata, data) {
-  var merged = [...currentdata]
-  var neu = [], geaendert = [], geloescht = []
+function diffSchedule(currentdata: ShiftEntry[], data: ShiftEntry[]): ScheduleDiff {
+  const merged = [...currentdata]
+  const neu: ShiftEntry[] = [], geaendert: ShiftChange[] = [], geloescht: ShiftEntry[] = []
 
-  for (var item of data) {
-    var idx = findMatch(merged, item)
+  for (const item of data) {
+    const idx = findMatch(merged, item)
     if (idx === -1) {
       neu.push(item)
       merged.push(item)
@@ -79,9 +114,9 @@ function diffSchedule(currentdata, data) {
     }
   }
 
-  for (var cur of currentdata) {
+  for (const cur of currentdata) {
     if (IGNORE_ROLES.includes(cur.role)) continue
-    var nochVorhanden
+    let nochVorhanden: boolean
     if (MULTI_ROLES.includes(cur.role)) {
       nochVorhanden = data.some(item => item.role === cur.role && item.name === cur.name)
     }
@@ -91,7 +126,7 @@ function diffSchedule(currentdata, data) {
 
     if (!nochVorhanden) {
       geloescht.push(cur)
-      var i = merged.findIndex(m => JSON.stringify(m) === JSON.stringify(cur))
+      const i = merged.findIndex(m => JSON.stringify(m) === JSON.stringify(cur))
       if (i !== -1) merged.splice(i, 1)
     }
   }
@@ -99,20 +134,20 @@ function diffSchedule(currentdata, data) {
   return { merged, neu, geaendert, geloescht }
 }
 
-function checkActivitys(currentdata, data) {
-  var curData = [...currentdata]
-  var neu = [], geaendert = [], geloescht = []
+function checkActivitys(currentdata: ShiftEntry[], data: ShiftEntry[]): ActivityDiff {
+  const curData = [...currentdata]
+  const neu: ShiftEntry[] = [], geaendert: ShiftChange[] = [], geloescht: ShiftEntry[] = []
 
-  var roles = []
+  const roles: string[] = []
 
   data.forEach(data => {
     roles.push(data.role)
   })
 
-  var curDataRoles = curData.filter(item => roles.includes(item.role));
+  const curDataRoles = curData.filter(item => roles.includes(item.role));
 
-  for (var item of data) {
-    var idx = findMatch(curData, item)
+  for (const item of data) {
+    const idx = findMatch(curData, item)
     if (idx === -1) {
       neu.push(item)
       curData.push(item)
@@ -122,15 +157,15 @@ function checkActivitys(currentdata, data) {
     }
   }
 
-  for (var cur of curDataRoles) {
+  for (const cur of curDataRoles) {
     if (!IGNORE_ROLES.includes(cur.role)) continue
-    var nochVorhanden = MULTI_ROLES.includes(cur.role)
+    const nochVorhanden = MULTI_ROLES.includes(cur.role)
       ? data.some(item => item.role === cur.role && item.name === cur.name)
       : data.some(item => item.role === cur.role)
 
     if (!nochVorhanden) {
       geloescht.push(cur)
-      var i = curData.findIndex(m => JSON.stringify(m) === JSON.stringify(cur))
+      const i = curData.findIndex(m => JSON.stringify(m) === JSON.stringify(cur))
       if (i !== -1) curData.splice(i, 1) // ✅ korrekt: curData
     }
   }
@@ -138,48 +173,48 @@ function checkActivitys(currentdata, data) {
   return { neu, geaendert, geloescht, curData }
 }
 
-function dateFromName(name) {
-  var base = name.replace(/\.pdf$/i, '')
-  var parts = base.split(/[^0-9a-zA-ZäöüÄÖÜß]+/).filter(Boolean)
-  var [d, m, y] = parts
+function dateFromName(name: string): Date {
+  const base = name.replace(/\.pdf$/i, '')
+  const parts = base.split(/[^0-9a-zA-ZäöüÄÖÜß]+/).filter(Boolean)
+  const [d, m, y] = parts
 
   if (!d || !m || !y) {
     console.warn('Konnte Datum aus Dateiname nicht lesen:', name)
     return new Date(0) // ans Ende der Sortierung schieben, statt zu crashen
   }
 
-  var monthIndex = MONATE.indexOf(m.toLowerCase())
+  const monthIndex = MONATE.indexOf(m.toLowerCase())
   if (monthIndex === -1) return new Date(0)
-  return new Date(y, monthIndex, d)
+  return new Date(Number(y), monthIndex, Number(d))
 }
 
-function pickPlanFile(today) {
-  var start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+function pickPlanFile(today: Date): PlanPick | null {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate())
 
-  var plans = fs
+  const plans = fs
     .readdirSync(UPCOMMING_PLANS_DIR)
     .filter(f => f.toLowerCase().endsWith('.pdf'))
     .map(f => ({ file: f, date: dateFromName(f) }))
     .filter(p => p.date.getTime() > 0) // nicht lesbare Dateinamen ignorieren
 
-  var exact = plans.find(p => p.date.getTime() === start.getTime())
+  const exact = plans.find(p => p.date.getTime() === start.getTime())
   if (exact) return { file: exact.file, isToday: true }
 
-  var past = plans
+  const past = plans
     .filter(p => p.date <= start)
-    .sort((a, b) => b.date - a.date)[0]
+    .sort((a, b) => b.date.getTime() - a.date.getTime())[0]
 
   return past ? { file: past.file, isToday: false } : null
 }
 
-async function refreshCheck() {
-  var dateToDay = formatDateGerman(new Date())
+async function refreshCheck(): Promise<void> {
+  const dateToDay = formatDateGerman(new Date())
 
   console.log('refreshCheck läuft', new Date().toLocaleTimeString(), '| zuletzt geladen:', LAST_LOADED_DAY, "Heute haben wir den", dateToDay, LAST_LOADED_FILE)
 
   if (LAST_LOADED_DAY === dateToDay) return
 
-  var pick = pickPlanFile(new Date())
+  const pick = pickPlanFile(new Date())
   if (!pick) return
 
   // Gleiche Datei wie beim letzten Mal → nicht neu einlesen
@@ -187,21 +222,21 @@ async function refreshCheck() {
 
 
 
-  var dir = path.join(__dirname, 'schedules', 'dailySchedule')
-  var currentFile = path.join(dir, 'current.json')
+  const dir = path.join(__dirname, 'schedules', 'dailySchedule')
+  const currentFile = path.join(dir, 'current.json')
   if (!fs.existsSync(UPCOMMING_PLANS_DIR)) return
 
-  var buffer = fs.readFileSync(path.join(UPCOMMING_PLANS_DIR, pick.file))
-  var shiftJson = await extractShiftFromPdf(buffer)
+  const buffer = fs.readFileSync(path.join(UPCOMMING_PLANS_DIR, pick.file))
+  const shiftJson = await extractShift(buffer)
 
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(currentFile, JSON.stringify(shiftJson, null, 2), 'utf-8')
 
   // Datum aus der "Date"-Zeile des PDFs ziehen (z. B. " 1. November 2026"), Fallback: Dateiname
-  var dateEntry = shiftJson.find(e => e.role === 'Date' && e.name)
-  var dateMatch = dateEntry && dateEntry.name.match(/(\d{1,2})\.?\s*([A-Za-zäöüÄÖÜß]+)\s*(\d{4})/)
-  var pdfMonth = dateMatch ? MONATE.indexOf(dateMatch[2].toLowerCase()) : -1
-  var pdfDate = pdfMonth !== -1
+  const dateEntry = shiftJson.find(e => e.role === 'Date' && e.name)
+  const dateMatch = dateEntry && dateEntry.name.match(/(\d{1,2})\.?\s*([A-Za-zäöüÄÖÜß]+)\s*(\d{4})/)
+  const pdfMonth = dateMatch ? MONATE.indexOf(dateMatch[2].toLowerCase()) : -1
+  const pdfDate = dateMatch && pdfMonth !== -1
     ? new Date(Number(dateMatch[3]), pdfMonth, Number(dateMatch[1]))
     : dateFromName(pick.file)
 
@@ -209,83 +244,7 @@ async function refreshCheck() {
   LAST_LOADED_FILE = pick.file
 }
 
-app.use(express.json({ limit: '25mb' })) // PDFs kommen als Base64 → können groß werden
-
-if (!process.env.SESSION_SECRET) {
-  console.error('FATAL: SESSION_SECRET ist nicht gesetzt. Server wird nicht gestartet.')
-  process.exit(1)
-}
-
-app.use(
-  session({
-    store: new SQLiteStore({ db: 'sessions.db', dir: __dirname }),
-    secret: process.env.SESSION_SECRET,
-    resave: false,
-    saveUninitialized: false,
-    cookie: {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax',
-      maxAge: 1000 * 60 * 60 * 12
-    }
-  })
-)
-
-var PUBLIC_GET_APIS = new Set([
-  '/api/latest-activity-schedule',
-  '/api/latest-schedule',
-  '/api/latest-temporary-schedule',
-  '/api/settings',
-  '/api/load-upcoming-plans',
-  '/api/yesterday-schedule',
-  '/api/import-not-working-persons',
-])
-
-var PUBLIC_POST_APIS = new Set([
-  '/api/reset-schedule',
-  '/api/save-schedule',
-  '/api/create-user',
-  '/api/export-not-working-person',
-  '/api/delete-schedule-entry',
-  '/api/save-temporary-schedule'
-])
-
-app.use((req, res, next) => {
-  if (
-    isPublicRequest(req) ||
-    req.path.startsWith('/api/login') ||
-    (req.method === 'GET' && PUBLIC_GET_APIS.has(req.path)) ||
-    (req.method === 'POST' && PUBLIC_POST_APIS.has(req.path))
-  ) {
-    return next()
-  }
-  if (req.session && req.session.userId) {
-    return next()
-  }
-  if (req.path.startsWith('/api/')) {
-    return res.status(401).json({ success: false, error: 'Nicht eingeloggt' })
-  }
-  return res.redirect('/views/login.html')
-})
-
-app.use('/api', (req, res, next) => {
-  res.set('Cache-Control', 'no-store')
-  next()
-})
-app.use(express.static(path.join(__dirname, 'public')))
-app.use('/upcoming-plans', express.static(UPCOMMING_PLANS_DIR))
-
-app.get('/', (req, res) => {
-  if (req.session && req.session.userId) {
-    return res.redirect('/views/dashboard.html')
-  }
-  return res.redirect('/views/dashboard.html')
-})
-
-var rateLimit = require('express-rate-limit')
-var { FieldAlreadyExistsError } = require('pdf-lib')
-
-var loginLimiter = rateLimit({
+const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 Minuten
   max: 10, // max. 10 Versuche pro IP
   message: { success: false, error: 'Zu viele Login-Versuche, bitte später erneut versuchen.' },
@@ -293,7 +252,7 @@ var loginLimiter = rateLimit({
   legacyHeaders: false
 })
 
-var createUserLimiter = rateLimit({
+const createUserLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 Minuten
   max: 5, // max. 5 Registrierungen pro IP
   message: { success: false, error: 'Zu viele Registrierungen, bitte später erneut versuchen.' },
@@ -301,8 +260,8 @@ var createUserLimiter = rateLimit({
   legacyHeaders: false
 })
 
-app.post('/api/login', loginLimiter, async (req, res) => {
-  var { username, password } = req.body || {}
+router.post('/login', loginLimiter, async (req, res) => {
+  const { username, password } = (req.body || {}) as { username?: string; password?: string }
 
   if (!username || !password) {
     return res
@@ -310,14 +269,14 @@ app.post('/api/login', loginLimiter, async (req, res) => {
       .json({ success: false, error: 'Benutzername und Passwort erforderlich' })
   }
 
-  var user = getUserByUsername(username)
+  const user = getUserByUsername(username)
   if (!user) {
     return res
       .status(401)
       .json({ success: false, error: 'Benutzername oder Passwort falsch' })
   }
 
-  var ok = await bcrypt.compare(password, user.password_hash)
+  const ok = await bcrypt.compare(password, user.password_hash)
   if (!ok) {
     return res
       .status(401)
@@ -330,24 +289,28 @@ app.post('/api/login', loginLimiter, async (req, res) => {
   res.json({ success: true, redirect: '/views/dashboard.html' })
 })
 
-app.post('/api/logout', (req, res) => {
+router.post('/logout', (req, res) => {
   req.session.destroy(() => {
     res.clearCookie('connect.sid')
     res.json({ success: true, redirect: '/views/login.html' })
   })
 })
 
-app.get('/api/me', (req, res) => {
+router.get('/me', (req, res) => {
   if (!req.session || !req.session.userId) {
     return res.status(401).json({ success: false })
   }
-  var names = getNamesForUser(req.session.userId)
+  const names = getNamesForUser(req.session.userId)
   res.json({ success: true, username: req.session.username, names })
 })
 
-app.post('/api/create-user', createUserLimiter, async (req, res) => {
+router.post('/create-user', createUserLimiter, async (req, res) => {
   try {
-    var { username, password, names } = req.body || {}
+    const { username, password, names } = (req.body || {}) as {
+      username?: string
+      password?: string
+      names: { firstName?: string; lastName?: string }[]
+    }
 
     if (!username || !password) {
       return res.status(400).json({ success: false, error: 'Benutzername, Passwort sind erforderlich' })
@@ -362,8 +325,8 @@ app.post('/api/create-user', createUserLimiter, async (req, res) => {
       return res.status(409).json({ success: false, error: 'Benutzername existiert bereits' })
     }
 
-    var passwordHash = await bcrypt.hash(password, 12)
-    var userId = createUser(username, passwordHash)
+    const passwordHash = await bcrypt.hash(password, 12)
+    const userId = createUser(username, passwordHash)
 
     names.forEach(({ firstName, lastName }) => {
       if (firstName && lastName) addNameToUser(userId, firstName, lastName)
@@ -371,21 +334,20 @@ app.post('/api/create-user', createUserLimiter, async (req, res) => {
 
     res.json({ success: true, userId })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/extract-and-save', async (req, res) => {
+router.post('/extract-and-save', async (req, res) => {
   try {
-    var { base64 } = req.body
-    var buffer = Buffer.from(base64, 'base64')
-    var shiftJson = await extractShiftFromPdf(buffer)
+    const { base64 } = req.body as { base64: string }
+    const buffer = Buffer.from(base64, 'base64')
+    const shiftJson = await extractShift(buffer)
 
-    var outputDir = path.join(__dirname, 'schedules', 'dailySchedule')
+    const outputDir = path.join(__dirname, 'schedules', 'dailySchedule')
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir)
 
-    var archiveDir = path.join(outputDir, 'archive')
+    const archiveDir = path.join(outputDir, 'archive')
     if (!fs.existsSync(archiveDir)) fs.mkdirSync(archiveDir)
 
     // Aktueller Stand
@@ -399,21 +361,20 @@ app.post('/api/extract-and-save', async (req, res) => {
 
     LAST_LOADED_DAY = null
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/save-upcoming-plans', async (req, res) => {
+router.post('/save-upcoming-plans', async (req, res) => {
   try {
     if (!fs.existsSync(UPCOMMING_PLANS_DIR)) {
       fs.mkdirSync(UPCOMMING_PLANS_DIR, { recursive: true })
     }
 
-    var { base, filename } = req.body
-    var buffer = Buffer.from(base, 'base64')
-    var content = await extractShiftFromPdf(buffer)
-    var upcomming_Date;
+    const { base, filename } = req.body as { base: string; filename: string }
+    const buffer = Buffer.from(base, 'base64')
+    const content = await extractShift(buffer)
+    let upcomming_Date: string | undefined
 
     content.forEach(({ role, name }) => {
       if (!name) return
@@ -424,26 +385,25 @@ app.post('/api/save-upcoming-plans', async (req, res) => {
       }
     })
 
-    var safeName = upcomming_Date + '.pdf'
-    var savePath = path.join(UPCOMMING_PLANS_DIR, safeName)
+    const safeName = `${upcomming_Date}.pdf`
+    const savePath = path.join(UPCOMMING_PLANS_DIR, safeName)
     fs.writeFileSync(savePath, buffer)
 
     res.json({ success: true, data: content, filename, savedAs: safeName })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.get('/api/load-upcoming-plans', (req, res) => {
+router.get('/load-upcoming-plans', (req, res) => {
   if (!fs.existsSync(UPCOMMING_PLANS_DIR)) {
     return res.json({ success: true, data: null })
   }
 
-  var files = fs
+  const files = fs
     .readdirSync(UPCOMMING_PLANS_DIR)
     .filter(f => f.endsWith('.pdf'))
-    .sort((a, b) => dateFromName(b) - dateFromName(a))
+    .sort((a, b) => dateFromName(b).getTime() - dateFromName(a).getTime())
 
   if (!files.length) {
     return res.json({ success: true, data: null })
@@ -452,11 +412,11 @@ app.get('/api/load-upcoming-plans', (req, res) => {
   return res.json({ success: true, data: files })
 })
 
-app.post('/api/reset-schedule', (req, res) => {
+router.post('/reset-schedule', (req, res) => {
   try {
     LAST_LOADED_DAY = null
-    var dir = path.join(__dirname, 'schedules', 'dailySchedule')
-    var notWorkingPeople = path.join(
+    const dir = path.join(__dirname, 'schedules', 'dailySchedule')
+    const notWorkingPeople = path.join(
       __dirname,
       'exportedPersons',
       `exportedPersons.json`
@@ -469,11 +429,11 @@ app.post('/api/reset-schedule', (req, res) => {
       fs.rmSync(notWorkingPeople)
     }
 
-    var archiveDir = path.join(dir, 'archive')
+    const archiveDir = path.join(dir, 'archive')
     if (!fs.existsSync(archiveDir)) fs.mkdirSync(archiveDir)
 
-    var files = fs.readdirSync(dir).filter(f => f.endsWith('.json'))
-    var stamp = Date.now()
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'))
+    const stamp = Date.now()
 
     files.forEach(f => {
       fs.renameSync(path.join(dir, f), path.join(archiveDir, `${stamp}_${f}`))
@@ -481,46 +441,44 @@ app.post('/api/reset-schedule', (req, res) => {
 
     res.json({ success: true, archived: files.length })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/save-schedule', (req, res) => {
+router.post('/save-schedule', (req, res) => {
   try {
-    var { data } = req.body || {}
+    const { data } = (req.body || {}) as { data?: unknown }
     if (!Array.isArray(data)) {
       return res.status(400).json({ success: false, error: 'data muss ein Array sein' })
     }
 
-    var dir = path.join(__dirname, 'schedules', 'dailySchedule')
-    var currentFile = path.join(dir, 'current.json')
+    const dir = path.join(__dirname, 'schedules', 'dailySchedule')
+    const currentFile = path.join(dir, 'current.json')
 
-    var merged = data
+    let merged: ShiftEntry[] = data
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir)
     } else if (fs.existsSync(currentFile)) {
-      var currentdata = JSON.parse(fs.readFileSync(currentFile, 'utf-8'))
+      const currentdata = JSON.parse(fs.readFileSync(currentFile, 'utf-8'))
       merged = diffSchedule(currentdata, data).merged
     }
 
     fs.writeFileSync(currentFile, JSON.stringify(merged, null, 2), 'utf-8')
     res.json({ success: true })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/save-activity-schedule', (req, res) => {
+router.post('/save-activity-schedule', (req, res) => {
   try {
-    var { data } = req.body || {}
+    const { data } = (req.body || {}) as { data?: unknown }
     if (!Array.isArray(data)) {
       return res.status(400).json({ success: false, error: 'data muss ein Array sein' })
     }
 
-    var dir = path.join(__dirname, 'schedules', 'dailySchedule')
-    var currentFile = path.join(dir, 'current.json')
+    const dir = path.join(__dirname, 'schedules', 'dailySchedule')
+    const currentFile = path.join(dir, 'current.json')
 
     if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir)
@@ -528,49 +486,47 @@ app.post('/api/save-activity-schedule', (req, res) => {
       return res.json({ success: true }) // ✅ ergänzt
     }
 
-    var currentdata = JSON.parse(fs.readFileSync(currentFile, 'utf-8'))
-    var newData = checkActivitys(currentdata, data).curData
+    const currentdata = JSON.parse(fs.readFileSync(currentFile, 'utf-8'))
+    const newData = checkActivitys(currentdata, data).curData
     fs.writeFileSync(currentFile, JSON.stringify(newData, null, 2), 'utf-8')
     res.json({ success: true })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/delete-schedule-entry', (req, res) => {
+router.post('/delete-schedule-entry', (req, res) => {
   try {
-    var { department, name } = req.body || {}
-    var dir = path.join(__dirname, 'exportedPersons')
-    var currentFile = path.join(dir, 'exportedPersons.json')
+    const { department, name } = (req.body || {}) as { department?: string; name?: string }
+    const dir = path.join(__dirname, 'exportedPersons')
+    const currentFile = path.join(dir, 'exportedPersons.json')
 
     if (!fs.existsSync(currentFile)) {
       return res.json({ success: true })
     }
 
-    var currentData = JSON.parse(fs.readFileSync(currentFile, 'utf-8'))
-    var filtered = currentData.filter(item => !(item.department === department && item.name === name))
+    const currentData: ExportedPerson[] = JSON.parse(fs.readFileSync(currentFile, 'utf-8'))
+    const filtered = currentData.filter(item => !(item.department === department && item.name === name))
 
     fs.writeFileSync(currentFile, JSON.stringify(filtered, null, 2), 'utf-8')
     res.json({ success: true, removed: currentData.length !== filtered.length })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/reset-temporary-schedule', (req, res) => {
+router.post('/reset-temporary-schedule', (req, res) => {
   try {
-    var dir = path.join(__dirname, 'schedules', 'temporarySchedule')
+    const dir = path.join(__dirname, 'schedules', 'temporarySchedule')
     if (!fs.existsSync(dir)) {
       return res.json({ success: true })
     }
 
-    var archiveDir = path.join(dir, 'archive')
+    const archiveDir = path.join(dir, 'archive')
     if (!fs.existsSync(archiveDir)) fs.mkdirSync(archiveDir)
 
-    var files = fs.readdirSync(dir).filter(f => f.endsWith('.json'))
-    var stamp = Date.now()
+    const files = fs.readdirSync(dir).filter(f => f.endsWith('.json'))
+    const stamp = Date.now()
 
     files.forEach(f => {
       fs.renameSync(path.join(dir, f), path.join(archiveDir, `${stamp}_${f}`))
@@ -578,21 +534,20 @@ app.post('/api/reset-temporary-schedule', (req, res) => {
 
     res.json({ success: true, archived: files.length })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/save-temporary-schedule', (req, res) => {
+router.post('/save-temporary-schedule', (req, res) => {
   try {
-    var { data } = req.body || {}
+    const { data } = (req.body || {}) as { data?: unknown }
     if (!Array.isArray(data)) {
       return res
         .status(400)
         .json({ success: false, error: 'data muss ein Array sein' })
     }
 
-    var dir = path.join(__dirname, 'schedules', 'temporarySchedule')
+    const dir = path.join(__dirname, 'schedules', 'temporarySchedule')
     if (!fs.existsSync(dir)) fs.mkdirSync(dir)
 
     fs.writeFileSync(
@@ -603,24 +558,23 @@ app.post('/api/save-temporary-schedule', (req, res) => {
 
     res.json({ success: true })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.get('/api/latest-schedule', async (req, res) => {
+router.get('/latest-schedule', async (req, res) => {
   try {
     await refreshCheck()
-    var dir = path.join(__dirname, 'schedules', 'dailySchedule')
+    const dir = path.join(__dirname, 'schedules', 'dailySchedule')
     if (!fs.existsSync(dir)) {
       return res.json({ success: true, data: null })
     }
 
-    var files = fs
+    const files = fs
       .readdirSync(dir)
       .filter(f => f.endsWith('.json'))
       .map(f => {
-        var full = path.join(dir, f)
+        const full = path.join(dir, f)
         return { name: f, mtime: fs.statSync(full).mtimeMs }
       })
 
@@ -628,30 +582,27 @@ app.get('/api/latest-schedule', async (req, res) => {
       return res.json({ success: true, data: null })
     }
 
-    var latest = files[0]
-    var data = JSON.parse(
+    const latest = files[0]
+    const data = JSON.parse(
       fs.readFileSync(path.join(dir, latest.name), 'utf-8')
     )
 
     res.json({ success: true, fileName: latest.name, data })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-var YESTERDAY_CACHE = { file: null, data: null }
-
-app.get('/api/yesterday-schedule', async (req, res) => {
+router.get('/yesterday-schedule', async (req, res) => {
   try {
     if (!fs.existsSync(UPCOMMING_PLANS_DIR)) {
       return res.json({ success: true, data: null })
     }
 
-    var now = new Date()
-    var yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    const now = new Date()
+    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
 
-    var match = fs
+    const match = fs
       .readdirSync(UPCOMMING_PLANS_DIR)
       .filter(f => f.toLowerCase().endsWith('.pdf'))
       .find(f => dateFromName(f).getTime() === yesterday.getTime())
@@ -661,34 +612,33 @@ app.get('/api/yesterday-schedule', async (req, res) => {
     }
 
     if (YESTERDAY_CACHE.file !== match) {
-      var buffer = fs.readFileSync(path.join(UPCOMMING_PLANS_DIR, match))
-      YESTERDAY_CACHE = { file: match, data: await extractShiftFromPdf(buffer) }
+      const buffer = fs.readFileSync(path.join(UPCOMMING_PLANS_DIR, match))
+      YESTERDAY_CACHE = { file: match, data: await extractShift(buffer) }
     }
 
     res.json({ success: true, fileName: match, data: YESTERDAY_CACHE.data })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.get('/api/latest-temporary-schedule', (req, res) => {
+router.get('/latest-temporary-schedule', (req, res) => {
   try {
-    var dir = path.join(__dirname, 'schedules', 'temporarySchedule')
-    var currentFile = path.join(__dirname, 'schedules', 'temporarySchedule', 'current.json')
+    const dir = path.join(__dirname, 'schedules', 'temporarySchedule')
+    const currentFile = path.join(__dirname, 'schedules', 'temporarySchedule', 'current.json')
     if (!fs.existsSync(currentFile)) {
-      var fixSchedule = path.join(__dirname, 'schedules', 'dailySchedule')
+      const fixSchedule = path.join(__dirname, 'schedules', 'dailySchedule')
 
       if (!fs.existsSync(fixSchedule)) {
         console.warn('There is now File odr directory "', fixSchedule, '"')
         return res.json({ success: true, data: null })
       }
       else {
-        var files = fs
+        const files = fs
           .readdirSync(fixSchedule)
           .filter(f => f.endsWith('.json'))
           .map(f => {
-            var full = path.join(fixSchedule)
+            const full = path.join(fixSchedule)
             return { name: f, mtime: fs.statSync(full).mtimeMs }
           })
           .sort((a, b) => b.mtime - a.mtime)
@@ -697,8 +647,8 @@ app.get('/api/latest-temporary-schedule', (req, res) => {
           return res.json({ success: true, data: null })
         }
 
-        var fixedLatest = files[0]
-        var fixedData = JSON.parse(
+        const fixedLatest = files[0]
+        const fixedData = JSON.parse(
           fs.readFileSync(path.join(fixSchedule, fixedLatest.name), 'utf-8')
         )
 
@@ -707,11 +657,11 @@ app.get('/api/latest-temporary-schedule', (req, res) => {
 
     }
 
-    var files = fs
+    const files = fs
       .readdirSync(dir)
       .filter(f => f.endsWith('.json'))
       .map(f => {
-        var full = path.join(dir, f)
+        const full = path.join(dir, f)
         return { name: f, mtime: fs.statSync(full).mtimeMs }
       })
       .sort((a, b) => b.mtime - a.mtime)
@@ -720,40 +670,38 @@ app.get('/api/latest-temporary-schedule', (req, res) => {
       return res.json({ success: true, data: null })
     }
 
-    var latest = files[0]
-    var data = JSON.parse(
+    const latest = files[0]
+    const data = JSON.parse(
       fs.readFileSync(path.join(dir, latest.name), 'utf-8')
     )
 
     res.json({ success: true, fileName: latest.name, data })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.post('/api/settings', (req, res) => {
+router.post('/settings', (req, res) => {
   try {
     fs.writeFileSync(SETTINGS_PATH, JSON.stringify(req.body, null, 2), 'utf-8')
     res.json({ success: true })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.get('/api/settings', (req, res) => {
+router.get('/settings', (req, res) => {
   if (!fs.existsSync(SETTINGS_PATH)) return res.json({})
   res.json(JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf-8')))
 })
 
-app.post('/api/export-not-working-person', (req, res) => {
+router.post('/export-not-working-person', (req, res) => {
   try {
-    var outputDir = path.join(__dirname, 'exportedPersons')
+    const outputDir = path.join(__dirname, 'exportedPersons')
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir)
 
-    var filePath = path.join(outputDir, 'exportedPersons.json')
-    var json = fs.existsSync(filePath)
+    const filePath = path.join(outputDir, 'exportedPersons.json')
+    const json: ExportedPerson[] = fs.existsSync(filePath)
       ? JSON.parse(fs.readFileSync(filePath, 'utf-8'))
       : []
     json.push(req.body)
@@ -761,13 +709,12 @@ app.post('/api/export-not-working-person', (req, res) => {
 
     res.json({ success: true, filePath })
   } catch (err) {
-    console.error(err)
-    res.status(500).json({ success: false, error: err.message })
+    sendError(res, err)
   }
 })
 
-app.get('/api/import-not-working-persons', (req, res) => {
-  var filePath = path.join(
+router.get('/import-not-working-persons', (req, res) => {
+  const filePath = path.join(
     __dirname,
     'exportedPersons',
     'exportedPersons.json'
@@ -783,14 +730,4 @@ app.get('/api/import-not-working-persons', (req, res) => {
   })
 })
 
-var PORT = process.env.PORT || 3000
-app.listen(PORT, '127.0.0.1', () =>
-  console.log(`Server läuft auf Port ${PORT}`)
-)
-
-setInterval(() => {
-  try {
-  } catch (e) {
-    console.error('Hintergrundaufgabe fehlgeschlagen:', e)
-  }
-}, 60 * 1000)
+export { router, UPCOMMING_PLANS_DIR }
