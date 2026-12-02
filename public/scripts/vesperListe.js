@@ -5,15 +5,18 @@ function containsNumbers(str) {
 }
 
 function addNewRow(firstName, lastName) {
-    var tableRow = `<tr class="tableRow">
-        <td><input type="text" name="forName" value="${firstName}"></td>
-        <td><input type="text" name="surrName" value="${lastName}"></td>`
+    var orderListNames = document.getElementById("nameList")
 
-    var finalRow = tableRow
+    var nameDiv = document.createElement("div");
+    nameDiv.className = "nameDiv"
+    nameDiv.id = "nameDiv"
+    nameDiv.textContent = `${lastName},${firstName}`
 
-    var rows = document.querySelectorAll('.tableRow');
-    var lastRow = rows[rows.length - 1];
-    lastRow.insertAdjacentHTML('afterend', finalRow)
+    orderListNames.appendChild(nameDiv)
+
+    // var rows = document.querySelectorAll('.tableRow');
+    // var lastRow = rows[rows.length - 1];
+    // lastRow.insertAdjacentHTML('afterend', finalRow)
 }
 
 function getContent() {
