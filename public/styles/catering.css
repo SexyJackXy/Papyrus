@@ -1,3 +1,8 @@
+#homeSection {
+    display: none;
+}
+
+
 .orderListNames {
     display: grid;
     grid-template-columns: repeat(3, 150px);
@@ -76,12 +81,11 @@
     color: var(--color-text-on-primary) !important;
 }
 
-#homeSection {
+/*Cafe Bar*/
+#cafeBar {
     display: none;
 }
 
-
-/*Cafe Bar*/
 .orderCafe {
     background-color: var(--color-text-on-primary);
     width: fit-content;
@@ -170,7 +174,37 @@
 
 /*foodOrder*/
 #foodOrder {
-    display: none;
+    display: block;
+}
+
+.mainFoodOrder {
+    background-color: var(--color-text-on-primary);
+    width: fit-content;
+    padding: 0.6rem;
+    border-radius: 10px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.mainFoodOrder h4 {
+    margin-bottom: 0;
+    text-align: center;
+}
+
+#orderPerson {
+    text-align: center;
+}
+
+.orderMenu {
+    padding: 0.6rem;
+}
+
+.orderLine {
+    display: flex;
+    max-width: 25vw;
+    align-items: center;
+    justify-content: space-between;
 }
 
 /* Print Logic */

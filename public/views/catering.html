@@ -122,6 +122,24 @@
 
     <section id="foodOrder">
       <h2>Vesperliste</h2>
+      <div class="mainFoodOrder">
+        <h4>Bestellung für:</h4>
+        <a id="orderPerson">Mustermann, Max</a>
+        <div class="orderMenu"  id="orderMenu">
+          <div class="orderLine">Brötchen</div>
+          <div class="orderLine">Saitenwurst (Paar)</div>
+          <div class="orderLine">Rinderwurst (Stück)</div>
+          <div class="orderLine">Paprikawurst</div>
+          <div class="orderLine">Debreziner</div>
+          <div class="orderLine">Weißwurst</div>
+          <div class="orderLine">Brezel</div>
+          <div class="orderLine">Croissant</div>
+          <div class="orderLine">Natur Frischkäse</div>
+          <div class="orderLine">Marmelade</div>
+          <div class="orderLine">Süßersenf</div>
+          <div class="orderLine">Butter</div>
+        </div>
+      </div>
     </section>
   </main>
 </body>
@@ -133,7 +151,8 @@
   document.addEventListener("DOMContentLoaded", async () => {
     addUpCounter();   // vor dem return, sonst wird er evtl. übersprungen
     sendMail();
-
+    setOrder();
+    loadHTMLonLoad();
     var assignments = await window.Dienste.loadContent();
     if (!assignments || !assignments.length) return;
 
