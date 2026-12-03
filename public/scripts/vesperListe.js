@@ -1,4 +1,5 @@
 var cookies = 'dienste_csv'
+var MAIL_TO = 'Yannick.Pilz@heilbronn.de' // hier die Empfängeradresse eintragen
 
 function containsNumbers(str) {
     return /\d/.test(str);
@@ -47,5 +48,55 @@ async function loadShift(data) {
 
     shift.forEach(worker => {
         addNewRow(worker.firstName, worker.lastName)
+    })
+}
+
+function addUpCounter() {
+    var coffeDown = document.getElementById("coffeDown");
+    var coffeNumber = document.getElementById("coffeNumber");
+    var coffeeUp = document.getElementById("coffeUp");
+    var milkDown = document.getElementById("milkDown");
+    var milkNumber = document.getElementById("milkNumber");
+    var milkUp = document.getElementById("milkUp");
+
+
+    coffeDown.addEventListener("click", function () {
+        var n = Number(coffeNumber.textContent);
+        if (n > 0) {
+            coffeNumber.textContent = n - 1;
+        }
+    });
+
+    coffeeUp.addEventListener("click", function () {
+        var n = Number(coffeNumber.textContent);
+        coffeNumber.textContent = n + 1;
+    });
+
+    milkDown.addEventListener("click", function () {
+        var n = Number(milkNumber.textContent);
+        if (n > 0) {
+            milkNumber.textContent = n - 1;
+        }
+    });
+
+    milkUp.addEventListener("click", function () {
+        var n = Number(milkNumber.textContent);
+        milkNumber.textContent = n + 1;
+    });
+}
+
+function sendMail(){
+    var sendButton = document.getElementById("send")
+
+    sendButton.addEventListener("click", function (){
+        var coffee = Number(document.getElementById("coffeNumber").textContent)
+        var milk = Number(document.getElementById("milkNumber").textContent)
+
+        var subject = "Vesperliste"
+        var body = "Kaffee: " + coffee + "\r\nMilch: " + milk
+
+        window.location.href = "mailto:" + MAIL_TO +
+            "?subject=" + encodeURIComponent(subject) +
+            "&body=" + encodeURIComponent(body)
     })
 }
