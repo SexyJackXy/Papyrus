@@ -46,35 +46,83 @@
   </header>
 
   <main class="container" style="width: 100%;">
-    <h2>Vesperliste</h2>
-    
-    <div class="orderListNames" id="nameList"></div>
+    <section id="homeSection">
+      <h2>Vesperliste</h2>
+      <div class="orderListNames" id="nameList"></div>
+      <div class="no-print" id="addTabelRow">
+        <img src="../img/plus.png" alt="+">
+      </div>
+      <div class="sidebarRight no-print" id="print">
+        <a>Drucken</a>
+      </div>
+      <div class="sidebarLeft no-print">
+        <h2>Menü</h2>
+        <ul>
+          <li>Brötchen </li>
+          <li>Saitenwurst (Paar) </li>
+          <li>Rinderwurst (Stück) </li>
+          <li>Paprikawurst </li>
+          <li>Debreziner </li>
+          <li>Weißwurst </li>
+          <li>Brezel </li>
+          <li>Croissant </li>
+          <li>Natur Frischkäse </li>
+          <li>Marmelade </li>
+          <li>Süßersenf </li>
+          <li>Butter </li>
+        </ul>
+      </div>
+    </section>
 
-    <div class="no-print" id="addTabelRow">
-      <img src="../img/plus.png" alt="+">
-    </div>
-    <div class="sidebarRight no-print" id="print">
-      <a>drucken</a>
-    </div>
-    <div class="sidebarLeft no-print">
-      <h2>Menü</h2>
-      <ul>
-        <li>Brötchen </li>
-        <li>Saitenwurst (Paar) </li>
-        <li>Rinderwurst (Stück) </li>
-        <li>Paprikawurst </li>
-        <li>Debreziner </li>
-        <li>Weißwurst </li>
-        <li>Brezel </li>
-        <li>Croissant </li>
-        <li>Natur Frischkäse </li>
-        <li>Marmelade </li>
-        <li>Süßersenf </li>
-        <li>Butter </li>
-      </ul>
-    </div>
+    <section id="cafeBar">
+      <h2>Cafe Bar</h2>
+      <div class="orderCafe">
+        <h4>Datum: 01.12.2026</h4>
+        <div class="coffeeLine">
+          <a>Kaffee (Kanne):</a>
+          <div class="counter">
+            <div class="button" id="coffeDown">-</div>
+            <div class="number" id="coffeNumber">0</div>
+            <div class="button" id="coffeUp">+</div>
+          </div>
+        </div>
+
+        <div class="milkLine">
+          <a>Milch (Tüte):</a>
+          <div class="counter">
+            <div class="button" id="milkDown">-</div>
+            <div class="number" id="milkNumber">0</div>
+            <div class="button" id="milkUp">+</div>
+          </div>
+        </div>
+        <hr>
+        <h4>Veranstaltung</h4>
+        <div class="checkBoxLine">
+          <input type="checkbox" name="einsatz" id="checkEinsatz" />
+          <label for="checkEinsatz">Einsatz</label>
+        </div>
+        <div class="checkBoxLine">
+          <input type="checkbox" name="Besprechung" id="checkBesprechung" />
+          <label for="checkBesprechung">Besprechung:</label>
+          <select name="abteilung" id="abteilung">
+            <option value="opt1">Diensbesprechung</option>
+            <option value="opt2">Amt 37</option>
+            <option value="opt3">Amt 37.1</option>
+            <option value="opt4">Amt 37.2</option>
+            <option value="opt5">Amt 37.3</option>
+            <option value="opt6">Amt 37.4</option>
+            <option value="opt7">Amt 37.5</option>
+          </select>
+        </div>
+        <hr>
+        <button id="send"><a>Senden</a></button>
+      </div>
+    </section>
 
 
+    <section id="foodOrder">
+      <h2>Vesperliste</h2>
+    </section>
   </main>
 </body>
 
@@ -83,6 +131,9 @@
   var printText = document.getElementById('print')
 
   document.addEventListener("DOMContentLoaded", async () => {
+    addUpCounter();   // vor dem return, sonst wird er evtl. übersprungen
+    sendMail();
+
     var assignments = await window.Dienste.loadContent();
     if (!assignments || !assignments.length) return;
 
