@@ -27,9 +27,9 @@
       <h1 style="text-decoration: none;color: var(--color-text-on-primary);margin: 0;padding: 0;">Papyrus</h1>
     </div>
     <div class="navBar">
-      <!-- <a href="catering.html">
-        <img src="../img/restaurant.png" alt="Versperliste" class="navLogo">
-      </a> -->
+      <a href="catering.html">
+        <!-- <img src="../img/restaurant.png" alt="Versperliste" class="navLogo"> -->
+      </a>
       <a href="dashboard.html">
         <img src="../img/hauptmenu.png" alt="Hauptmenü" class="navLogo">
       </a>
@@ -46,117 +46,63 @@
   </header>
 
   <main class="container">
-    <div class="buttonspace">
-      <input id="inputPdf" type="file" multiple accept=".pdf" style="display:none">
+    <h2></h2>
+    <section class="userSettings">
+      <div class="splitContainer">
+        <div class="uploadedPlans">
+          <h4>Hochgeladene Pläne</h4>
+          <ul id="upcomingPlansList" class="plansList"></ul>
+          <input id="inputPdf" type="file" accept=".pdf" style="display:none">
+          <button type="button" class="btn" id="btnUpload">
+            <p>Plan Hochladen</p>
+          </button>
+          <a id="pdfResult"></a>
+        </div>
+        <div class="settingSpace">
+          <h4>Settings</h4>
+          <div class="settingLine">
+            <a>Zeige Wachabteilung in Einteilung</a>
+            <label class="switch">
+              <input type="checkbox" id="showWachabteilung">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="settingLine">
+            <a>Zeige Dienst außer Haus</a>
+            <label class="switch">
+              <input type="checkbox" id="showDuty">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="settingLine">
+            <a>Arbeitsdienste anzeigen</a>
+            <label class="switch">
+              <input type="checkbox" id="showArbeitsdienste">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="settingLine">
+            <a>Wechsel Darstellung zu Dunkel</a>
+            <label class="switch">
+              <input type="checkbox" id="switchAppearance">
+              <span class="slider"></span>
+            </label>
+          </div>
+          <button id="Save" class="btn" type="button">
+            <p>Einstellung speichern</p>
+          </button>
+        </div>
+      </div>
+    </section>
 
-      <div class="btnDiv">
-        <button type="button" class="btn" id="btnUpload">
-          <p>PDF Importieren</p>
-        </button>
-        <a id="pdfResult"></a>
-      </div>
-
-      <div class="btnDiv">
-        <button id="btnReset" class="btn" type="button">
-          <p>Reset</p>
-        </button>
-        <a id="resetResult"></a>
-      </div>
-    </div>
-    <hr>
-    <div class="settingSpace">
-      <div class="settingLine">
-        <a>Zeige Wachabteilung in Einteilung</a>
-        <label class="switch">
-          <input type="checkbox" id="showWachabteilung">
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="settingLine">
-        <a>Zeige Dienst außer Haus</a>
-        <label class="switch">
-          <input type="checkbox" id="showDuty">
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="settingLine">
-        <a>Arbeitsdienste anzeigen</a>
-        <label class="switch">
-          <input type="checkbox" id="showArbeitsdienste">
-          <span class="slider"></span>
-        </label>
-      </div>
-      <button id="Save" class="btn" type="button">
-        <p>Einstellung speichern</p>
+    <div class="buttonspace"> <button id="btnReset" class="btn" type="button">
+        <p>Reset</p>
       </button>
+      <a id="resetResult"></a>
     </div>
   </main>
 
   <script>
-    var inputPdf = document.getElementById("inputPdf");
-    var btnReset = document.getElementById('btnReset');
-    var btnUpload = document.getElementById("btnUpload");
-    var resetResult = document.getElementById('resetResult');
-    var importResult = document.getElementById('importResult');
-    var pdfResult = document.getElementById('pdfResult')
-
-    inputPdf.addEventListener('change', async (e) => {
-      var file = inputPdf.files[0];
-      var f = e.target.files[0];
-      if (!file) return;
-
-      // Datei als Base64 lesen — kein Buffer/Node nötig
-      var base = await new Promise((resolve, reject) => {
-        var reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-
-      var resultfuture = await fetch('/api/save-upcoming-plans', { // NEU: Doppel-M, wie im Backend (Zeile 311)
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base, filename: file.name })
-      }).then(r => r.json());
-
-      var result = await fetch('/api/extract-and-save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base64: base }) // NEU: Feldname base64 statt base, passend zum Backend
-      }).then(r => r.json());
-
-      localStorage.setItem('dienste_csv', JSON.stringify(result.data));
-      pdfResult.textContent = "Erfolgreich importiert"
-      setTimeout(() => {
-        pdfResult.textContent = '';
-      }, 2000);
-
-      var p = btnUpload.querySelector("p");
-      var originalText = p.textContent;
-
-      p.textContent = "Gespeichert!";
-      setTimeout(() => {
-        p.textContent = originalText;
-      }, 2000);
-    });
-
-    btnReset.addEventListener('click', async () => {
-      var res = window.Dienste.clearCookies();
-      var response = await fetch('/api/reset-schedule', { method: 'POST' });
-      var responseTemp = await fetch('/api/reset-temporary-schedule', { method: 'POST' })
-
-      if (!response.ok && !responseTemp.ok) {
-        var body = await response.json().catch(() => ({}));
-        throw new Error(body.error || `HTTP ${response.status}`);
-      }
-
-      resetResult.textContent = res;
-      setTimeout(() => {
-        resetResult.textContent = '';
-      }, 2000);
-    });
-
-    btnUpload.addEventListener("click", async () => inputPdf.click())
   </script>
 </body>
 

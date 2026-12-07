@@ -8,7 +8,7 @@ var scheduleHelpers = require('./helpers/scheduleHelper.js')
 var bcrypt = require('bcrypt')
 var session = require('express-session')
 var SQLiteStore = require('connect-sqlite3')(session)
-var { extractShiftFromPdf } = require('./public/scripts/pdfExtractor')
+var { extractShiftFromPdf } = require('./helpers/pdfExtractor')
 var { getUserByUsername, getNamesForUser, createUser, addNameToUser } = require('./db')
 
 var app = express()
@@ -175,9 +175,9 @@ function pickPlanFile(today) {
 async function refreshCheck() {
   var dateToDay = formatDateGerman(new Date())
 
-  console.log('refreshCheck läuft', new Date().toLocaleTimeString(), '| zuletzt geladen:', LAST_LOADED_DAY, "Heute haben wir den", dateToDay, LAST_LOADED_FILE)
-
   if (LAST_LOADED_DAY === dateToDay) return
+
+  console.log('refreshCheck läuft', new Date().toLocaleTimeString(), '| zuletzt geladen:', LAST_LOADED_DAY, "Heute haben wir den", dateToDay, LAST_LOADED_FILE)
 
   var pick = pickPlanFile(new Date())
   if (!pick) return
@@ -239,6 +239,8 @@ var PUBLIC_GET_APIS = new Set([
   '/api/load-upcoming-plans',
   '/api/yesterday-schedule',
   '/api/import-not-working-persons',
+  '/api/users',
+  '/api/me/'
 ])
 
 var PUBLIC_POST_APIS = new Set([
@@ -247,7 +249,8 @@ var PUBLIC_POST_APIS = new Set([
   '/api/create-user',
   '/api/export-not-working-person',
   '/api/delete-schedule-entry',
-  '/api/save-temporary-schedule'
+  '/api/save-temporary-schedule',
+  '/api/settings'
 ])
 
 app.use((req, res, next) => {
@@ -370,6 +373,25 @@ app.post('/api/create-user', createUserLimiter, async (req, res) => {
     })
 
     res.json({ success: true, userId })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ success: false, error: err.message })
+  }
+})
+
+app.get('/api/users', (req, res) => {
+  res.json({ success: true, users: getAllUsersWithNames() })
+})
+
+app.post('/api/users/:id/reset-password', async (req, res) => {
+  try {
+    var { password } = req.body || {}
+    if (!password || password.length < 8) {
+      return res.status(400).json({ success: false, error: 'Passwort muss mindestens 8 Zeichen lang sein' })
+    }
+    var hash = await bcrypt.hash(password, 12)
+    updatePasswordHash(Number(req.params.id), hash)
+    res.json({ success: true })
   } catch (err) {
     console.error(err)
     res.status(500).json({ success: false, error: err.message })

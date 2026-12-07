@@ -1,7 +1,7 @@
 [
   {
     "role": "ALvD",
-    "name": "Zimmermann, Frank",
+    "name": "Müller, Fabian",
     "present": "false"
   },
   {
@@ -11,32 +11,32 @@
   },
   {
     "role": "LD 1",
-    "name": "Widmann, Markus",
+    "name": "Nester, Ralph",
     "present": "false"
   },
   {
     "role": "LD 2",
-    "name": "Lobmüller, Jürgen",
+    "name": "Jäger, Marco",
     "present": "false"
   },
   {
     "role": "HLD",
-    "name": "Zürn, Benjamin",
+    "name": "Vogt, Jürgen",
     "present": "false"
   },
   {
     "role": "EAL",
-    "name": "Reber, Alexander",
+    "name": "Pilz, Yannick",
     "present": "false"
   },
   {
     "role": "BvD",
-    "name": "Wahl, Andreas",
+    "name": "Demele, Achim",
     "present": "false"
   },
   {
     "role": "LFüGr",
-    "name": "Rocksien, Tim",
+    "name": "Widmann, Markus",
     "present": "false"
   },
   {
@@ -46,12 +46,12 @@
   },
   {
     "role": "1. Dispo",
-    "name": "Mentzen, Johannes",
+    "name": "Hesse, Niklas",
     "present": "false"
   },
   {
     "role": "2. Dispo",
-    "name": "Reichert, Michael",
+    "name": "Mentzen, Johannes",
     "present": "false"
   },
   {
@@ -61,17 +61,17 @@
   },
   {
     "role": "ELW",
-    "name": "Widmann, Markus",
+    "name": "Nester, Ralph",
     "present": "false"
   },
   {
     "role": "FüAss",
-    "name": "Irion, René",
+    "name": "Reichert, Michael",
     "present": "false"
   },
   {
     "role": "Schw.Retter",
-    "name": "Fried, Marlon",
+    "name": "Kull, Simon",
     "present": "false"
   },
   {
@@ -81,32 +81,32 @@
   },
   {
     "role": "LF 1 Ma",
-    "name": "Sprang, Niklas",
+    "name": "Ahrend, Marius",
     "present": "false"
   },
   {
     "role": "LF 1 ATF",
-    "name": "Kull, Simon",
+    "name": "Siegele, Philipp",
     "present": "false"
   },
   {
     "role": "LF 1 ATM",
-    "name": "Fried, Marlon",
+    "name": "Kull, Simon",
     "present": "false"
   },
   {
     "role": "LF 1 WTF",
-    "name": "Wahl, Andreas",
+    "name": "Fortwingel, Marc",
     "present": "false"
   },
   {
     "role": "LF 1 WTM",
-    "name": "Dunz, Elias",
+    "name": "Streeb, Michael",
     "present": "false"
   },
   {
     "role": "LF 2 Fü",
-    "name": "Schoch, Timo",
+    "name": "Aÿ, Eckhard",
     "present": "false"
   },
   {
@@ -116,22 +116,22 @@
   },
   {
     "role": "LF 2 ATF",
-    "name": "Frank, Marcel",
+    "name": "Haas, Steffen",
     "present": "false"
   },
   {
     "role": "LF 2 ATM",
-    "name": "Sassmann, Luciano",
+    "name": "Friedle, Daniel",
     "present": "false"
   },
   {
     "role": "LF 2 WTF",
-    "name": "Wolf, Jan",
+    "name": "Schoch, Timo",
     "present": "false"
   },
   {
     "role": "LF 2 WTM",
-    "name": "Krahmer, Benjamin",
+    "name": "Kumpf, Christian",
     "present": "false"
   },
   {
@@ -141,17 +141,17 @@
   },
   {
     "role": "DLK1 Ma",
-    "name": "Weik, Marvin",
+    "name": "Demele, Achim",
     "present": "false"
   },
   {
     "role": "SoFzg Fü",
-    "name": "Friedle, Daniel",
+    "name": "Frank, Marcel",
     "present": "false"
   },
   {
     "role": "SoFzg Ma",
-    "name": "Ahrend, Marius",
+    "name": "Fried, Marlon",
     "present": "false"
   },
   {
@@ -161,7 +161,7 @@
   },
   {
     "role": "KEF Ma",
-    "name": "Dunz, Elias",
+    "name": "Kaiser, Alexander",
     "present": "false"
   },
   {
@@ -171,12 +171,12 @@
   },
   {
     "role": "Fwk Ma",
-    "name": "Ahrend, Marius",
+    "name": "Demele, Achim",
     "present": "false"
   },
   {
     "role": "Wäsche",
-    "name": "Weik, Marvin",
+    "name": "Däuber, Felix",
     "present": "false"
   },
   {
@@ -186,38 +186,42 @@
   },
   {
     "role": "ZAW",
-    "name": "Fried, Marlon",
+    "name": "Streeb, Michael",
     "present": "false"
   },
   {
     "role": "ZSW",
-    "name": "Dunz, Elias",
+    "name": "Fried, Marlon",
     "present": "false"
   },
   {
     "role": "Abrufschicht",
-    "name": "Kaiser, Alexander",
+    "name": "Frebel, Simon",
     "present": "false"
   },
   {
     "role": "Kantine2",
-    "name": "Kull, Simon"
+    "name": "Siegele, Philipp"
   },
   {
     "role": "Kantine1",
-    "name": "Sprang, Niklas"
+    "name": "Ahrend, Marius"
   },
   {
     "role": "Frei",
-    "name": "Leimbeck, Johannes"
+    "name": "Neidlein, Lars"
   },
   {
     "role": "Frei",
-    "name": "Demele, Achim"
+    "name": "Sassmann, Luciano"
   },
   {
     "role": "Frei",
-    "name": "Mattes, Manuel"
+    "name": "Schuchmann, Thilo"
+  },
+  {
+    "role": "Frei",
+    "name": "Hirschmüller, Uwe"
   },
   {
     "role": "Frei",
@@ -225,18 +229,38 @@
   },
   {
     "role": "Frei",
+    "name": "Wolf, Jan"
+  },
+  {
+    "role": "Frei",
+    "name": "Zürn, Benjamin"
+  },
+  {
+    "role": "Frei",
+    "name": "Raum, Matthias"
+  },
+  {
+    "role": "Frei",
+    "name": "Rocksien, Tim"
+  },
+  {
+    "role": "Frei",
+    "name": "Heidegger, Carsten"
+  },
+  {
+    "role": "Frei",
     "name": "Jochim, Tobias"
   },
   {
     "role": "Frei",
-    "name": "Hägele, Frank"
+    "name": "Saelens, Joost"
   },
   {
     "role": "Frei",
-    "name": "Hägele, Fabian"
+    "name": "Bleich, Adrian"
   },
   {
     "role": "Date",
-    "name": " 23. September 2026"
+    "name": " 7. Dezember 2026"
   }
 ]
