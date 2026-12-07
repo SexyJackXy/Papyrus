@@ -52,6 +52,7 @@
         <div class="uploadedPlans">
           <h4>Hochgeladene Pläne</h4>
           <ul id="upcomingPlansList" class="plansList"></ul>
+          <input id="inputPdf" type="file" accept=".pdf" style="display:none">
           <button type="button" class="btn" id="btnUpload">
             <p>Plan Hochladen</p>
           </button>
@@ -91,9 +92,6 @@
             <p>Einstellung speichern</p>
           </button>
         </div>
-        <div class="userOverview" id="userOverview">
-          <h4>Benutzerkonten </h4>
-        </div>
       </div>
     </section>
 
@@ -105,70 +103,6 @@
   </main>
 
   <script>
-    var inputPdf = document.getElementById("inputPdf");
-    var btnReset = document.getElementById('btnReset');
-    var btnUpload = document.getElementById("btnUpload");
-    var resetResult = document.getElementById('resetResult');
-    var importResult = document.getElementById('importResult');
-    var pdfResult = document.getElementById('pdfResult')
-
-    inputPdf.addEventListener('change', async (e) => {
-      var file = inputPdf.files[0];
-      var f = e.target.files[0];
-      if (!file) return;
-
-      // Datei als Base64 lesen — kein Buffer/Node nötig
-      var base = await new Promise((resolve, reject) => {
-        var reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(",")[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-
-      var resultfuture = await fetch('/api/save-upcoming-plans', { // NEU: Doppel-M, wie im Backend (Zeile 311)
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base, filename: file.name })
-      }).then(r => r.json());
-
-      var result = await fetch('/api/extract-and-save', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ base64: base }) // NEU: Feldname base64 statt base, passend zum Backend
-      }).then(r => r.json());
-
-      localStorage.setItem('dienste_csv', JSON.stringify(result.data));
-      pdfResult.textContent = "Erfolgreich importiert"
-      setTimeout(() => {
-        pdfResult.textContent = '';
-      }, 2000);
-
-      var p = btnUpload.querySelector("p");
-      var originalText = p.textContent;
-
-      p.textContent = "Gespeichert!";
-      setTimeout(() => {
-        p.textContent = originalText;
-      }, 2000);
-    });
-
-    btnReset.addEventListener('click', async () => {
-      var res = window.Dienste.clearCookies();
-      var response = await fetch('/api/reset-schedule', { method: 'POST' });
-      var responseTemp = await fetch('/api/reset-temporary-schedule', { method: 'POST' })
-
-      if (!response.ok && !responseTemp.ok) {
-        var body = await response.json().catch(() => ({}));
-        throw new Error(body.error || `HTTP ${response.status}`);
-      }
-
-      resetResult.textContent = res;
-      setTimeout(() => {
-        resetResult.textContent = '';
-      }, 2000);
-    });
-
-    btnUpload.addEventListener("click", async () => inputPdf.click())
   </script>
 </body>
 
