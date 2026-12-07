@@ -72,6 +72,10 @@
           <li>Butter </li>
         </ul>
       </div>
+      <div class="sidebarLeft no-print mainCafe">
+        <h2>Bestellung Cafe Bar</h2>
+        <button class="button" onclick="openCoffee()"><A>ICH WILL KAFFEE</A></button>
+      </div>
     </section>
 
     <section id="cafeBar">
@@ -97,11 +101,11 @@
         </div>
         <hr>
         <h4>Veranstaltung</h4>
-        <div class="checkBoxLine">
+        <div class="checkBoxLine" id="einsatz">
           <input type="checkbox" name="einsatz" id="checkEinsatz" />
           <label for="checkEinsatz">Einsatz</label>
         </div>
-        <div class="checkBoxLine">
+        <div class="checkBoxLine" id="besprechung">
           <input type="checkbox" name="Besprechung" id="checkBesprechung" />
           <label for="checkBesprechung">Besprechung:</label>
           <select name="abteilung" id="abteilung">
@@ -115,7 +119,7 @@
           </select>
         </div>
         <hr>
-        <button id="send"><a>Senden</a></button>
+        <button id="send" onclick="sendMail(this)"><a>Senden</a></button>
       </div>
     </section>
 
@@ -125,20 +129,21 @@
       <div class="mainFoodOrder">
         <h4>Bestellung für:</h4>
         <a id="orderPerson">Mustermann, Max</a>
-        <div class="orderMenu"  id="orderMenu">
-          <div class="orderLine">Brötchen</div>
-          <div class="orderLine">Saitenwurst (Paar)</div>
-          <div class="orderLine">Rinderwurst (Stück)</div>
-          <div class="orderLine">Paprikawurst</div>
-          <div class="orderLine">Debreziner</div>
-          <div class="orderLine">Weißwurst</div>
-          <div class="orderLine">Brezel</div>
-          <div class="orderLine">Croissant</div>
-          <div class="orderLine">Natur Frischkäse</div>
-          <div class="orderLine">Marmelade</div>
-          <div class="orderLine">Süßersenf</div>
-          <div class="orderLine">Butter</div>
+        <div class="orderMenu" id="orderMenu">
+          <div class="orderLine"><a id="article">Brötchen</a></div>
+          <div class="orderLine"><a id="article">Saitenwurst (Paar)</a></div>
+          <div class="orderLine"><a id="article">Rinderwurst (Stück)</a></div>
+          <div class="orderLine"><a id="article">Paprikawurst</a></div>
+          <div class="orderLine"><a id="article">Debreziner</a></div>
+          <div class="orderLine"><a id="article">Weißwurst</a></div>
+          <div class="orderLine"><a id="article">Brezel</a></div>
+          <div class="orderLine"><a id="article">Croissant</a></div>
+          <div class="orderLine"><a id="article">Natur Frischkäse</a></div>
+          <div class="orderLine"><a id="article">Marmelade</a></div>
+          <div class="orderLine"><a id="article">Süßersenf</a></div>
+          <div class="orderLine"><a id="article">Butter</a></div>
         </div>
+        <button id="send" onclick="sendMail(this)"><a>Senden</a></button>
       </div>
     </section>
   </main>
@@ -150,7 +155,6 @@
 
   document.addEventListener("DOMContentLoaded", async () => {
     addUpCounter();   // vor dem return, sonst wird er evtl. übersprungen
-    sendMail();
     setOrder();
     loadHTMLonLoad();
     var assignments = await window.Dienste.loadContent();

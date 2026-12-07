@@ -1,7 +1,6 @@
 #homeSection {
-    display: none;
+    display: block;
 }
-
 
 .orderListNames {
     display: grid;
@@ -79,6 +78,23 @@
     cursor: pointer;
     background-color: var(--color-primary-dark);
     color: var(--color-text-on-primary) !important;
+}
+
+.mainCafe {
+    margin-top: 37vh;
+}
+
+.mainCafe button {
+    display: flex;
+    background-color: var(--color-primary);
+    border-radius: 10px;
+    padding: 0.6rem 0.3rem;
+    border: none;
+    font-size: 16px;
+    color: var(--color-text-on-primary);
+    padding: 0.3rem;
+    text-align: center;
+    margin: 0.6rem auto 0 auto;
 }
 
 /*Cafe Bar*/
@@ -168,13 +184,12 @@
     font-size: 16px;
     color: var(--color-text-on-primary);
     padding: 0.3rem;
-
     text-align: center;
 }
 
 /*foodOrder*/
 #foodOrder {
-    display: block;
+    display: none;
 }
 
 .mainFoodOrder {
@@ -205,6 +220,14 @@
     max-width: 25vw;
     align-items: center;
     justify-content: space-between;
+}
+
+#foodOrder button {
+    text-align: center;
+    justify-content: center;
+    max-width: 4vw;
+    float: right;
+    margin: 0.6rem 0 0 auto;
 }
 
 /* Print Logic */

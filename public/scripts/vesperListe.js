@@ -1,5 +1,6 @@
 var cookies = 'dienste_csv'
 var MAIL_TO = 'Yannick.Pilz@heilbronn.de' // hier die Empfängeradresse eintragen
+var sign = "\n \n Die ist eine Automatisierte Email" + "\n" + "Mit freundlichen Grüßen" + "\n" + "Pia"
 
 function containsNumbers(str) {
     return /\d/.test(str);
@@ -85,20 +86,59 @@ function addUpCounter() {
     });
 }
 
-function sendMail() {
-    var sendButton = document.getElementById("send")
+function sendMail(element) {
+    var sendMailFrom = element.parentElement.className
 
-    sendButton.addEventListener("click", function () {
+    if (sendMailFrom === 'mainFoodOrder') {
+        var orderPerson = document.getElementById('orderPerson')
+        var orderMenu = document.getElementById('orderMenu')
+        var order = []
+        var orderLines = orderMenu.querySelectorAll('.orderLine')
+        var mailTo = toMail(orderPerson.textContent);
+
+        orderLines.forEach(line => {
+            var article = line.querySelector('#article').textContent
+            var amound = line.querySelector('#counterNumber').textContent
+
+            var line = article + ": " + amound
+
+            order.push(line + '\n')
+        })
+
+        var headline = "Sie haben folgndes zum Essen bestellt"
+
+        window.location.href = "mailto:" + mailTo +
+            "?subject=" + encodeURIComponent("[PAPYRUS] Ihre Vesper bestellung von Heute") +
+            "&body=" + encodeURIComponent(headline + '\n' + order + sign)
+    }
+    else {
+        var mailText
+
         var coffee = Number(document.getElementById("coffeNumber").textContent)
         var milk = Number(document.getElementById("milkNumber").textContent)
 
-        var subject = "Vesperliste"
-        var body = "Kaffee: " + coffee + "\r\nMilch: " + milk
+        var einsatz = document.getElementById('checkEinsatz').checked        // true / false
+        var besprechung = document.getElementById('checkBesprechung').checked // true / false
+
+        var abteilung = document.getElementById('abteilung')
+        var abteilungText = abteilung.options[abteilung.selectedIndex].text   // z. B. "Amt 37.1"
+
+        var mainText = "Es wurden in der Kaffeebar folgende gegenstände genommen: \n"
+
+        var subject = "[PAPYRUS] Bestellung in der Kaffebar"
+        var body = "Kaffee: " + coffee + "\r\nMilch: " + milk +"\n"
+
+        var secondaryText = "\n Diese waren für folgenden Anlass:"
+
+        if (einsatz)  mailText = mainText + body + secondaryText + "\r\nVeranstaltung: Einsatz" + sign
+        if (besprechung) mailText = mainText + body + secondaryText + "\r\nVeranstaltung: Besprechung (" + abteilungText + ")" + sign
+
+
 
         window.location.href = "mailto:" + MAIL_TO +
             "?subject=" + encodeURIComponent(subject) +
-            "&body=" + encodeURIComponent(body)
-    })
+            "&body=" + encodeURIComponent(mailText)
+    }
 }
 
 function setOrder() {
@@ -114,6 +154,10 @@ function setOrder() {
             homeSection.style.display = "none"
             foodOrder.style.display = "block"
         }
+
+        var orderName = document.getElementById("orderPerson")
+        orderName.textContent = orderPerson
+
     })
 }
 
@@ -159,4 +203,26 @@ function creatingCounterDiv() {
     counterDiv.appendChild(counterUp)
 
     return counterDiv
+}
+
+function normalize(s) {
+    return s
+        .replace(/ä/gi, "ae").replace(/ö/gi, "oe").replace(/ü/gi, "ue").replace(/ß/g, "ss")
+        .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        .replace(/\s+/g, "-");
+}
+
+function toMail(name, domain = "mail.de") {
+    const parts = name.split(",");
+    if (parts.length !== 2) throw new Error(`Ungültiges Namensformat: "${name}"`);
+    const [nachname, vorname] = parts.map(s => normalize(s.trim()));
+    return `${vorname}.${nachname}@${domain}`.toLowerCase();
+}
+
+function openCoffee() {
+    var homeSection = document.getElementById('homeSection')
+    var cafeBar = document.getElementById('cafeBar')
+
+    homeSection.style.display = 'none'
+    cafeBar.style.display = 'block'
 }
