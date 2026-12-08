@@ -30,9 +30,9 @@
       <h1 style="text-decoration: none;color: var(--color-text-on-primary);margin: 0;padding: 0;">Papyrus</h1>
     </div>
     <div class="navBar">
-      <a href="vehicleOverview.html">
+      <!-- <a href="vehicleOverview.html">
         <img src="../img/car.png" alt="Versperliste" class="navLogo">
-      </a>
+      </a> -->
       <a href="catering.html">
         <img src="../img/restaurant.png" alt="Versperliste" class="navLogo">
       </a>
@@ -276,10 +276,6 @@
 
       window.Dienste.initDragAndDrop();
       window.Dienste.initDeleteButtons();
-    });
-
-    window.addEventListener("beforeunload", () => {
-      localStorage.removeItem(K);
     });
 
     document.querySelectorAll('.vehicle').forEach(el => {

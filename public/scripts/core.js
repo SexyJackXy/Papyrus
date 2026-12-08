@@ -180,6 +180,22 @@ function dashboardSwitcher() {
   }
 }
 
+function reportToServer(source, data) {
+  try {
+    var d = Array.isArray(data) ? data.find(function (e) { return e.role === 'Date' }) : null
+    fetch('/api/client-log', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        page: window.location.pathname.split('/').pop(),
+        source: source, // server | server-fixedData | server-leer | localStorage
+        dateRow: d ? d.name.trim() : '?',
+        count: Array.isArray(data) ? data.length : 0
+      })
+    })
+  } catch (e) { }
+}
+
 async function loadContent() {
   var res
   var path = window.location.pathname
@@ -191,22 +207,41 @@ async function loadContent() {
 
   try {
     if (pageName === 'index.html' || pageName === 'dashboard.html') {
-      res = await fetch('/api/latest-schedule')
+      res = await fetch('/api/latest-schedule', { cache: 'no-store' })
     } else if (pageName === 'temporaryPlan.html') {
-      res = await fetch('/api/latest-temporary-schedule')
+      res = await fetch('/api/latest-temporary-schedule', { cache: 'no-store' })
     } else if (pageName === 'activityPlan.html') {
-      res = await fetch('/api/latest-schedule')
-    } 
+      res = await fetch('/api/latest-schedule', { cache: 'no-store' })
+    }
+
+    if (res && res.ok) {
+      var json = await res.json()
+      if (json.success) {
+        if (json.data) {
+          localStorage.setItem(cookies, JSON.stringify(json.data))
+          reportToServer('server', json.data)
+          return json.data
+        } else if (json.fixedData) {
+          reportToServer('server-fixedData', json.fixedData)
+          return json.fixedData
+        }
+      }
+      // Server sagt "keine Einteilung" -> lokalen Cache nicht weiterverwenden
+      localStorage.removeItem(cookies)
+      reportToServer('server-leer', [])
+      return []
+    }
   }
   catch (e) {
     console.warn(
       'Konnte Einteilung nicht vom Server laden, nutze lokalen Zwischenspeicher:',
       e
     )
-    return getContent()
   }
 
-  return getContent()
+  var local = getContent()
+  reportToServer('localStorage', local)
+  return local
 }
 
 async function loadYesterdayContent() {
