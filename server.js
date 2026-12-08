@@ -15,7 +15,10 @@ var statusLog = require('./helpers/statusLog')
 var app = express()
 var LAST_LOADED_DAY = null
 var LAST_LOADED_FILE = null
-var SETTINGS_PATH = path.join(__dirname, 'public', 'globalVariables', 'settings.json')
+var LAST_SERVED_DATE = null
+var LOG_DIR = path.join(__dirname, 'logs')
+var LOG_FILE = path.join(LOG_DIR, 'status.log')
+var SETTINGS_PATH = path.join(__dirname, 'data', 'settings', 'settings.json')
 var MULTI_ROLES = ['Frei', 'Used']
 var IGNORE_ROLES = ['Wäsche', 'Getränke', 'ZAW', 'ZSW', 'KFZ', 'Abrufschicht', 'Kantine2', 'Kantine1', 'BvD', 'Schichtführer']
 var UPCOMMING_PLANS_DIR = path.join(__dirname, 'data', 'upcomming-plans')
@@ -42,6 +45,20 @@ function formatDateGerman(timestamp) {
   var monat = monate[date.getMonth()];
   var jahr = date.getFullYear();
   return `${tag} ${monat} ${jahr}`;
+}
+
+function statusLog(level, msg) {
+  var line = new Date().toLocaleString('de-DE') + ' [' + level + '] ' + msg
+  console.log(line)
+  try {
+    if (!fs.existsSync(LOG_DIR)) fs.mkdirSync(LOG_DIR, { recursive: true })
+    fs.appendFileSync(LOG_FILE, line + '\n', 'utf-8')
+    if (fs.statSync(LOG_FILE).size > 1024 * 1024) {
+      fs.renameSync(LOG_FILE, LOG_FILE + '.1') // eine alte Generation behalten
+    }
+  } catch (e) {
+    // Logging darf den Server nie crashen
+  }
 }
 
 function isPublicRequest(req) {
@@ -178,10 +195,14 @@ async function refreshCheck() {
 
   if (LAST_LOADED_DAY === dateToDay) return
 
-  console.log('refreshCheck läuft', new Date().toLocaleTimeString(), '| zuletzt geladen:', LAST_LOADED_DAY, "Heute haben wir den", dateToDay, LAST_LOADED_FILE)
-
   var pick = pickPlanFile(new Date())
-  if (!pick) return
+  if (!pick) {
+    statusLog('WARN', 'Kein passender Plan in ' + UPCOMMING_PLANS_DIR + ' gefunden')
+    return
+  }
+  if (!pick.isToday) {
+    statusLog('WARN', 'PDF für heute (' + dateToDay + ') fehlt, Fallback auf: ' + pick.file)
+  }
 
   // Gleiche Datei wie beim letzten Mal → nicht neu einlesen
   if (LAST_LOADED_DAY !== null && pick.file === LAST_LOADED_FILE) return
@@ -209,6 +230,7 @@ async function refreshCheck() {
 
   LAST_LOADED_DAY = formatDateGerman(pdfDate)   // erst nach erfolgreichem Schreiben setzen
   LAST_LOADED_FILE = pick.file
+  statusLog('INFO', 'current.json geschrieben aus "' + pick.file)
 }
 
 app.use(express.json({ limit: '25mb' })) // PDFs kommen als Base64 → können groß werden
@@ -252,6 +274,7 @@ app.use(
 )
 
 var PUBLIC_GET_APIS = new Set([
+  '/api/status',
   '/api/latest-activity-schedule',
   '/api/latest-schedule',
   '/api/latest-temporary-schedule',
@@ -679,9 +702,16 @@ app.get('/api/latest-schedule', async (req, res) => {
       fs.readFileSync(path.join(dir, latest.name), 'utf-8')
     )
 
+    var servedDate = (data.find(e => e.role === 'Date') || {}).name
+    servedDate = servedDate ? servedDate.trim() : 'keine Date-Zeile'
+    if (servedDate !== LAST_SERVED_DATE) {
+      statusLog('INFO', 'Ausgeliefert wird jetzt: ' + latest.name + ' | Date-Zeile: ' + servedDate)
+      LAST_SERVED_DATE = servedDate
+    }
+
     res.json({ success: true, fileName: latest.name, data })
   } catch (err) {
-    console.error(err)
+    statusLog('ERROR', '/api/latest-schedule: ' + err.message)
     res.status(500).json({ success: false, error: err.message })
   }
 })
@@ -829,10 +859,55 @@ app.get('/api/import-not-working-persons', (req, res) => {
   })
 })
 
+app.get('/api/status', (req, res) => {
+  var now = new Date()
+  var plansExist = fs.existsSync(UPCOMMING_PLANS_DIR)
+  var pick = null
+  try { pick = plansExist ? pickPlanFile(now) : null } catch (e) { }
+
+  var currentPath = path.join(__dirname, 'schedules', 'dailySchedule', 'current.json')
+  var currentJson = { exists: false }
+  try {
+    var cur = JSON.parse(fs.readFileSync(currentPath, 'utf-8'))
+    var d = cur.find(e => e.role === 'Date')
+    currentJson = {
+      exists: true,
+      dateLine: d && d.name ? d.name.trim() : null,
+      entries: cur.length,
+      modified: fs.statSync(currentPath).mtime
+    }
+  } catch (e) { }
+
+  res.json({
+    serverTime: now.toString(),
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    uptimeMinutes: Math.round(process.uptime() / 60),
+    today: formatDateGerman(now),
+    plansDirExists: plansExist,
+    pdfCount: plansExist
+      ? fs.readdirSync(UPCOMMING_PLANS_DIR).filter(f => f.toLowerCase().endsWith('.pdf')).length
+      : 0,
+    plannedFile: pick ? pick.file : null,
+    plannedIsToday: pick ? pick.isToday : null,
+    lastLoadedDay: LAST_LOADED_DAY,
+    lastLoadedFile: LAST_LOADED_FILE,
+    currentJson
+  })
+})
+
 var PORT = process.env.PORT || 3000
-app.listen(PORT, '127.0.0.1', () =>
-  console.log(`Server läuft auf Port ${PORT}`)
-)
+app.listen(PORT, '127.0.0.1', () => {
+  var plansExist = fs.existsSync(UPCOMMING_PLANS_DIR)
+  var pdfCount = plansExist
+    ? fs.readdirSync(UPCOMMING_PLANS_DIR).filter(f => f.toLowerCase().endsWith('.pdf')).length
+    : 0
+  var pick = plansExist ? pickPlanFile(new Date()) : null
+  statusLog('INFO', 'Server gestartet auf Port ' + PORT +
+    ' | Node ' + process.version +
+    ' | Zeitzone ' + Intl.DateTimeFormat().resolvedOptions().timeZone +
+    ' | PDFs: ' + pdfCount +
+    ' | Plan für heute: ' + (pick ? pick.file + (pick.isToday ? '' : ' (FALLBACK, heute fehlt)') : 'KEINER'))
+})
 
 function getServerState() {
   var file = path.join(__dirname, 'schedules', 'dailySchedule', 'current.json')
