@@ -5,7 +5,8 @@
   --color-text-on-primary: #ffffff;
   --color-card-bg: #d1d5db;
   --color-bg: #f3f4f6;
-  font-family: 'Roboto', sans-serif;
+  font-family: 'Roboto', helvetica, sans-serif;
+  width: 100vw;
 }
 
 h1.loginText {
@@ -22,7 +23,6 @@ h2 {
 }
 
 h3 {
-  display: flex;
   padding-left: 0.6rem;
   padding-top: 0.3rem;
   color: var(--color-text);
@@ -40,9 +40,11 @@ html {
   font-size: clamp(12px, 0.9vw, 18px);
   height: 100%;
   margin: 0;
+  width: 100vw;
 }
 
 body {
+  width: 100vw;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -149,13 +151,13 @@ header img {
 }
 
 #papyrus {
-    display: inline-flex;
-    flex-direction: row;
-    align-items: flex-start;
-    padding-right: 75px;
-    z-index: 99;
-    position: absolute;
-    left: 45%;
+  display: inline-flex;
+  flex-direction: row;
+  align-items: flex-start;
+  padding-right: 75px;
+  z-index: 99;
+  position: absolute;
+  left: 45%;
 }
 
 #PapyrusLogo {
