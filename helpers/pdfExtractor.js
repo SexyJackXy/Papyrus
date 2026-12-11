@@ -25,7 +25,7 @@ async function extractShiftFromPdf(fileBuffer) {
   var extractedText = result.text;
 
   var regex = new RegExp(
-    `(${reservedNames.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`,
+    `(${reservedNames.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})(?![a-zäöüß])`,
     "g"
   );
 

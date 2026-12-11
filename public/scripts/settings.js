@@ -2,14 +2,14 @@
   function getCheckboxes() {
     return {
       showWachabteilung: document.getElementById('showWachabteilung'),
-      autoLoadTagdienst: document.getElementById('autoLoadTagdienst'),
       showArbeitsdienste: document.getElementById('showArbeitsdienste'),
-      showDuty: document.getElementById('showDuty')
+      showDuty: document.getElementById('showDuty'),
+      switchAppearance: document.getElementById('switchAppearance')
     }
   }
 
   async function loadSettings() {
-    var settings = await fetch('/api/settings').then(r => r.json())
+    var settings = await fetch('/api/load-settings').then(r => r.json())
     var settingCheckboxes = getCheckboxes()
 
     Object.entries(settingCheckboxes).forEach(([key, el]) => {
@@ -26,7 +26,7 @@
       settings[key] = el ? el.checked : false
     })
 
-    var result = await fetch('/api/settings', {
+    var result = await fetch('/api/save-settings', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(settings)
@@ -60,7 +60,7 @@
     }
   }
 
-    var MAX_PLANS = 7
+  var MAX_PLANS = 7
 
   async function loadUpcomingPlans() {
     console.log('test')

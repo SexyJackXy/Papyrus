@@ -200,10 +200,27 @@ async function loadContent() {
   var res
   var path = window.location.pathname
   var pageName = path.split('/').pop()
+  var settings = await window.DiensteSettings.loadSettings()
+
+  console.log(settings)
 
   if (location.host === 'localhost:3000') {
     document.documentElement.style.setProperty('--color-primary', '#1c5fff');
   }
+
+  if (settings.showWachabteilung = false) {
+
+  }
+  if (settings.showDuty = false) {
+
+  }
+  if (settings.showWachabteilung = false) { 
+    
+  }
+  if (settings.switchAppearance = true) { 
+
+  }
+
 
   try {
     if (pageName === 'index.html' || pageName === 'dashboard.html') {

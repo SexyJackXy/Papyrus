@@ -410,7 +410,6 @@
     setInterval(updateDateTime, 10 * 1000);
     document.addEventListener("DOMContentLoaded", async () => {
       window.Dienste.dashboardSwitcher()
-
       window.Dienste.loadYesterdayContent().then(window.Dienste.renderOldShift);
 
       var assignments = await window.Dienste.loadContent();

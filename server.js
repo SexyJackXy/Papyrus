@@ -197,11 +197,11 @@ async function refreshCheck() {
 
   var pick = pickPlanFile(new Date())
   if (!pick) {
-    statusLog('WARN', 'Kein passender Plan in ' + UPCOMMING_PLANS_DIR + ' gefunden')
+    statusLog.log('WARN', 'Kein passender Plan in ' + UPCOMMING_PLANS_DIR + ' gefunden')
     return
   }
   if (!pick.isToday) {
-    statusLog('WARN', 'PDF für heute (' + dateToDay + ') fehlt, Fallback auf: ' + pick.file)
+    statusLog.log('WARN', 'PDF für heute (' + dateToDay + ') fehlt, Fallback auf: ' + pick.file)
   }
 
   // Gleiche Datei wie beim letzten Mal → nicht neu einlesen
@@ -230,7 +230,7 @@ async function refreshCheck() {
 
   LAST_LOADED_DAY = formatDateGerman(pdfDate)   // erst nach erfolgreichem Schreiben setzen
   LAST_LOADED_FILE = pick.file
-  statusLog('INFO', 'current.json geschrieben aus "' + pick.file)
+  statusLog.log('INFO', 'current.json geschrieben aus "' + pick.file)
 }
 
 app.use(express.json({ limit: '25mb' })) // PDFs kommen als Base64 → können groß werden
@@ -278,7 +278,7 @@ var PUBLIC_GET_APIS = new Set([
   '/api/latest-activity-schedule',
   '/api/latest-schedule',
   '/api/latest-temporary-schedule',
-  '/api/settings',
+  '/api/load-settings',
   '/api/load-upcoming-plans',
   '/api/yesterday-schedule',
   '/api/import-not-working-persons',
@@ -293,7 +293,7 @@ var PUBLIC_POST_APIS = new Set([
   '/api/export-not-working-person',
   '/api/delete-schedule-entry',
   '/api/save-temporary-schedule',
-  '/api/settings',
+  '/api/save-settings',
   '/api/client-log'
 ])
 
@@ -492,6 +492,9 @@ app.post('/api/save-upcoming-plans', async (req, res) => {
       }
     })
 
+    if (!upcomming_Date) {
+      return res.status(422).json({ success: false, error: 'Kein Datum in der PDF gefunden' })
+    }
     var safeName = upcomming_Date + '.pdf'
     var savePath = path.join(UPCOMMING_PLANS_DIR, safeName)
     fs.writeFileSync(savePath, buffer)
@@ -705,13 +708,13 @@ app.get('/api/latest-schedule', async (req, res) => {
     var servedDate = (data.find(e => e.role === 'Date') || {}).name
     servedDate = servedDate ? servedDate.trim() : 'keine Date-Zeile'
     if (servedDate !== LAST_SERVED_DATE) {
-      statusLog('INFO', 'Ausgeliefert wird jetzt: ' + latest.name + ' | Date-Zeile: ' + servedDate)
+      statusLog.log('INFO', 'Ausgeliefert wird jetzt: ' + latest.name + ' | Date-Zeile: ' + servedDate)
       LAST_SERVED_DATE = servedDate
     }
 
     res.json({ success: true, fileName: latest.name, data })
   } catch (err) {
-    statusLog('ERROR', '/api/latest-schedule: ' + err.message)
+    statusLog.log('ERROR', '/api/latest-schedule: ' + err.message)
     res.status(500).json({ success: false, error: err.message })
   }
 })
@@ -808,7 +811,7 @@ app.get('/api/latest-temporary-schedule', (req, res) => {
   }
 })
 
-app.post('/api/settings', (req, res) => {
+app.post('/api/save-settings', (req, res) => {
   try {
     fs.writeFileSync(SETTINGS_PATH, JSON.stringify(req.body, null, 2), 'utf-8')
     res.json({ success: true })
@@ -818,7 +821,7 @@ app.post('/api/settings', (req, res) => {
   }
 })
 
-app.get('/api/settings', (req, res) => {
+app.get('/api/load-settings', (req, res) => {
   if (!fs.existsSync(SETTINGS_PATH)) return res.json({})
   res.json(JSON.parse(fs.readFileSync(SETTINGS_PATH, 'utf-8')))
 })
@@ -902,11 +905,11 @@ app.listen(PORT, '127.0.0.1', () => {
     ? fs.readdirSync(UPCOMMING_PLANS_DIR).filter(f => f.toLowerCase().endsWith('.pdf')).length
     : 0
   var pick = plansExist ? pickPlanFile(new Date()) : null
-  statusLog('INFO', 'Server gestartet auf Port ' + PORT +
-    ' | Node ' + process.version +
-    ' | Zeitzone ' + Intl.DateTimeFormat().resolvedOptions().timeZone +
-    ' | PDFs: ' + pdfCount +
-    ' | Plan für heute: ' + (pick ? pick.file + (pick.isToday ? '' : ' (FALLBACK, heute fehlt)') : 'KEINER'))
+  // statusLog('INFO', 'Server gestartet auf Port ' + PORT +
+  //   ' | Node ' + process.version +
+  //   ' | Zeitzone ' + Intl.DateTimeFormat().resolvedOptions().timeZone +
+  //   ' | PDFs: ' + pdfCount +
+  //   ' | Plan für heute: ' + (pick ? pick.file + (pick.isToday ? '' : ' (FALLBACK, heute fehlt)') : 'KEINER'))
 })
 
 function getServerState() {
