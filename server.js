@@ -634,9 +634,7 @@ app.post('/api/delete-schedule-entry', (req, res) => {
 app.post('/api/reset-temporary-schedule', (req, res) => {
   try {
     var dir = path.join(__dirname, 'schedules', 'temporarySchedule')
-    if (!fs.existsSync(dir)) {
-      return res.json({ success: true })
-    }
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir)
 
     var archiveDir = path.join(dir, 'archive')
     if (!fs.existsSync(archiveDir)) fs.mkdirSync(archiveDir)
@@ -684,9 +682,7 @@ app.get('/api/latest-schedule', async (req, res) => {
   try {
     await refreshCheck()
     var dir = path.join(__dirname, 'schedules', 'dailySchedule')
-    if (!fs.existsSync(dir)) {
-      return res.json({ success: true, data: null })
-    }
+    if (!fs.existsSync(dir))fs.mkdirSync(dir)
 
     var files = fs
       .readdirSync(dir)
@@ -758,10 +754,7 @@ app.get('/api/latest-temporary-schedule', (req, res) => {
     if (!fs.existsSync(currentFile)) {
       var fixSchedule = path.join(__dirname, 'schedules', 'dailySchedule')
 
-      if (!fs.existsSync(fixSchedule)) {
-        console.warn('There is now File odr directory "', fixSchedule, '"')
-        return res.json({ success: true, data: null })
-      }
+        if (!fs.existsSync(fixSchedule)) fs.mkdirSync(fixSchedule)
       else {
         var files = fs
           .readdirSync(fixSchedule)
@@ -813,6 +806,9 @@ app.get('/api/latest-temporary-schedule', (req, res) => {
 
 app.post('/api/save-settings', (req, res) => {
   try {
+    // Den Ordner anlegen, nicht die Datei selbst
+    fs.mkdirSync(path.dirname(SETTINGS_PATH), { recursive: true })
+
     fs.writeFileSync(SETTINGS_PATH, JSON.stringify(req.body, null, 2), 'utf-8')
     res.json({ success: true })
   } catch (err) {

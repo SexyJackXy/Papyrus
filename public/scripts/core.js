@@ -202,22 +202,27 @@ async function loadContent() {
   var pageName = path.split('/').pop()
   var settings = await window.DiensteSettings.loadSettings()
 
-  console.log(settings)
-
   if (location.host === 'localhost:3000') {
     document.documentElement.style.setProperty('--color-primary', '#1c5fff');
   }
 
-  if (settings.showWachabteilung = false) {
+  if (settings.showArbeitsdienste === false) {
+    var station = document.getElementById('showStation')
+    station.style.display = 'none'
+  }
 
+  if (settings.showDuty === false) {
+    var activityPlan = document.querySelector('.activityPlan')
+    var activityDialog = document.getElementById('activityDialog')
+    activityDialog.style.display = 'none'
+    activityPlan.style.display = 'none'
+    console.log(activityPlan)
   }
-  if (settings.showDuty = false) {
-
+  if (settings.showWachabteilung === false) {
+    var workShores = document.getElementById('teamUsed')
+    workShores.style.display = 'none'
   }
-  if (settings.showWachabteilung = false) { 
-    
-  }
-  if (settings.switchAppearance = true) { 
+  if (settings.switchAppearance === true) {
 
   }
 
