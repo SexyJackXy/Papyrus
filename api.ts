@@ -5,7 +5,7 @@ import fs from 'fs'
 import bcrypt from 'bcrypt'
 import rateLimit from 'express-rate-limit'
 import 'express-session'
-import { extractShiftFromPdf } from './public/scripts/pdfExtractor'
+import { extractShiftFromPdf } from './helpers/pdfExtractor'
 import { getUserByUsername, getNamesForUser, createUser, addNameToUser } from './db'
 
 // Session-Felder, die beim Login gesetzt werden (gilt projektweit, auch für server.ts)
