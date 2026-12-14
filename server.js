@@ -10,6 +10,7 @@ var session = require('express-session')
 var SQLiteStore = require('connect-sqlite3')(session)
 var { extractShiftFromPdf } = require('./helpers/pdfExtractor')
 var { getUserByUsername, getNamesForUser, createUser, addNameToUser } = require('./db')
+var statusLog = require('./helpers/statusLog')
 
 var app = express()
 var LAST_LOADED_DAY = null
@@ -196,6 +197,7 @@ async function refreshCheck() {
 
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
   fs.writeFileSync(currentFile, JSON.stringify(shiftJson, null, 2), 'utf-8')
+  statusLog.log('INFO', 'current.json neu aus "' + pick.file + '" geschrieben (refreshCheck)')
 
   // Datum aus der "Date"-Zeile des PDFs ziehen (z. B. " 1. November 2026"), Fallback: Dateiname
   var dateEntry = shiftJson.find(e => e.role === 'Date' && e.name)
@@ -210,6 +212,24 @@ async function refreshCheck() {
 }
 
 app.use(express.json({ limit: '25mb' })) // PDFs kommen als Base64 → können groß werden
+
+var TRACKED = /^\/(views\/.*\.html|scripts\/[^/]+\.js|styles\/.*\.css|api\/(latest-schedule|yesterday-schedule|latest-temporary-schedule|settings))$/
+app.use((req, res, next) => {
+  if (req.method === 'GET' && TRACKED.test(req.path)) {
+    res.on('finish', () => statusLog.track(req, req.path + ' [' + res.statusCode + ']'))
+  }
+  next()
+})
+
+app.post('/api/client-log', (req, res) => {
+  var b = req.body || {}
+  var clean = v => String(v == null ? '' : v).replace(/[\r\n]+/g, ' ').slice(0, 80)
+  statusLog.report(req, {
+    page: clean(b.page), source: clean(b.source),
+    dateRow: clean(b.dateRow), count: Number(b.count) || 0
+  })
+  res.json({ success: true })
+})
 
 if (!process.env.SESSION_SECRET) {
   console.error('FATAL: SESSION_SECRET ist nicht gesetzt. Server wird nicht gestartet.')
@@ -250,7 +270,8 @@ var PUBLIC_POST_APIS = new Set([
   '/api/export-not-working-person',
   '/api/delete-schedule-entry',
   '/api/save-temporary-schedule',
-  '/api/settings'
+  '/api/settings',
+  '/api/client-log'
 ])
 
 app.use((req, res, next) => {
@@ -275,7 +296,9 @@ app.use('/api', (req, res, next) => {
   res.set('Cache-Control', 'no-store')
   next()
 })
-app.use(express.static(path.join(__dirname, 'public')))
+app.use(express.static(path.join(__dirname, 'public'), {
+  setHeaders: res => res.set('Cache-Control', 'no-cache') // immer beim Server nachfragen (ETag → 304)
+}))
 app.use('/upcoming-plans', express.static(UPCOMMING_PLANS_DIR))
 
 app.get('/', (req, res) => {
@@ -527,6 +550,7 @@ app.post('/api/save-schedule', (req, res) => {
     }
 
     fs.writeFileSync(currentFile, JSON.stringify(merged, null, 2), 'utf-8')
+    statusLog.log('WARN', 'current.json überschrieben von save-schedule | Client: ' + statusLog.who(req))
     res.json({ success: true })
   } catch (err) {
     console.error(err)
@@ -810,9 +834,18 @@ app.listen(PORT, '127.0.0.1', () =>
   console.log(`Server läuft auf Port ${PORT}`)
 )
 
-setInterval(() => {
-  try {
-  } catch (e) {
-    console.error('Hintergrundaufgabe fehlgeschlagen:', e)
+function getServerState() {
+  var file = path.join(__dirname, 'schedules', 'dailySchedule', 'current.json')
+  var info = 'current.json fehlt'
+  if (fs.existsSync(file)) {
+    var data = JSON.parse(fs.readFileSync(file, 'utf-8'))
+    var d = data.find(e => e.role === 'Date')
+    info = 'current.json | Date-Zeile: ' + (d ? d.name.trim() : '?') + ' | ' + data.length +
+      ' Einträge | geändert ' + fs.statSync(file).mtime.toLocaleTimeString('de-DE')
   }
-}, 60 * 1000)
+  var pick = fs.existsSync(UPCOMMING_PLANS_DIR) ? pickPlanFile(new Date()) : null
+  var plan = pick ? pick.file + (pick.isToday ? '' : ' (KEIN Plan für heute!)') : 'keiner'
+  return info + ' | Plan-PDF heute: ' + plan + ' | zuletzt eingelesen: ' + LAST_LOADED_FILE
+}
+
+statusLog.startMinuteReport(getServerState)
