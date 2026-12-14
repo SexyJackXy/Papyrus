@@ -27,7 +27,7 @@
     location.reload()
   }
 
-  fetch('/api/settings', { method: 'HEAD', cache: 'no-store' })
+  fetch('/api/load-settings', { method: 'HEAD', cache: 'no-store' })
     .then(function (res) {
       var d = res.headers.get('Date')
       if (d) offset = new Date(d).getTime() - Date.now()

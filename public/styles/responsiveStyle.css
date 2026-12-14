@@ -20,8 +20,34 @@
 }
 
 @media (max-width: 950px) {
+
+  #papyrus {
+    left: 0.6rem;
+  }
+
+  .shifts {
+    flex-direction: column !important;
+  }
+
+  .splitshift {
+    width: 90vw !important;
+  }
+
   .middle-duty {
     flex-wrap: wrap;
+    flex-direction: column;
+  }
+
+  h2 {
+    font-size: 1.4ch;
+    text-align: center;
+  }
+
+  h3 {
+    font-size: 1.2ch;
+    text-align: center;
+    margin: 0;
+    padding: 0;
   }
 
   .top-duty {
@@ -36,19 +62,17 @@
     align-items: center;
   }
 
-  .top-duty .person {
-    font-size: 1.6ch;
+  .person {
+    font-size: 1ch !important;
   }
 
   .middle-duty .vehicle .person {
-    width: 150px;
-    height: 25px;
+    height: 10px;
+    width: 90%;
   }
 
   .splitContainer .vehicle .person {
-    width: 45%;
-    padding: 0.3rem 0;
-    font-size: 1.6ch;
+    width: 90%;
   }
 
   #ELW .person {
@@ -114,16 +138,21 @@
   #ils .person {
     width: 90%;
   }
+
+
 }
 
 @media (max-width: 500px) {
+  .sidebar {
+    display: none;
+  }
+
   .middle-duty .vehicle {
-    width: 300px;
+    width: 90%;
   }
 
   .middle-duty .vehicle .person {
-    width: 125px;
-    height: 25px;
+    width: 90%;
     font-size: 1.4ch;
   }
 
@@ -133,11 +162,6 @@
 
   header {
     justify-content: flex-end;
-  }
-
-  #papyrus {
-    right: 100%;
-    z-index: 99;
   }
 
   .buttonspace {
