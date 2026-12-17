@@ -52,8 +52,27 @@
       <div class="no-print" id="addTabelRow">
         <img src="../img/plus.png" alt="+">
       </div>
+      <dialog id="namePopup">
+        <form method="dialog" id="namePopupForm">
+          <h3>Bitte Namen eintragen</h3>
+          <label>Vorname<br><input type="text" id="popupFirstName" required></label>
+          <label>Nachname<br><input type="text" id="popupLastName" required></label>
+          <div style="
+            display: inline-flex;
+            gap: 0.6rem;
+            ">
+            <button type="submit" class="button">Übernehmen</button>
+            <button type="button" class="button"
+              onclick="document.getElementById('namePopup').close()">Abbrechen</button>
+          </div>
+
+        </form>
+      </dialog>
       <div class="sidebarRight no-print" id="print">
         <a>Drucken</a>
+      </div>
+      <div class="sidebarRight no-print kantineButton" id="kantineBtn" hidden onclick="openOverview()">
+        <a>Bestellübersicht</a>
       </div>
       <div class="sidebarLeft no-print">
         <h2>Menü</h2>
@@ -146,6 +165,41 @@
         <button id="send" onclick="sendMail(this)"><a>Senden</a></button>
       </div>
     </section>
+
+    <section id="orderOverview">
+      <h2>Bestellübersicht</h2>
+      <div class="overviewBox">
+        <div class="overviewHead">
+          <label for="overviewDate">Datum:</label>
+          <input type="date" id="overviewDate" onchange="loadOverview(this.value)">
+          <button class="overviewBtn"
+            onclick="loadOverview(document.getElementById('overviewDate').value)">Aktualisieren</button>
+          <button class="overviewBtn" onclick="closeOverview()">Zurück</button>
+        </div>
+
+        <h4>Gesamt: <span id="overviewTotalItems">0</span> Artikel</h4>
+        <table class="overviewTable">
+          <thead>
+            <tr>
+              <th>Artikel</th>
+              <th>Anzahl</th>
+            </tr>
+          </thead>
+          <tbody id="totalsBody"></tbody>
+        </table>
+
+        <h4>Bestellungen je Person (<span id="overviewPersonCount">0</span>)</h4>
+        <table class="overviewTable">
+          <thead>
+            <tr>
+              <th>Person</th>
+              <th>Bestellung</th>
+            </tr>
+          </thead>
+          <tbody id="personsBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 </body>
 
@@ -154,8 +208,9 @@
   var printText = document.getElementById('print')
 
   document.addEventListener("DOMContentLoaded", async () => {
-    addUpCounter();   // vor dem return, sonst wird er evtl. übersprungen
+    addUpCounter();
     setOrder();
+    showKantineButton();
     loadHTMLonLoad();
     var assignments = await window.Dienste.loadContent();
     if (!assignments || !assignments.length) return;

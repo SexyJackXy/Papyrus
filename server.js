@@ -9,8 +9,11 @@ var bcrypt = require('bcrypt')
 var session = require('express-session')
 var SQLiteStore = require('connect-sqlite3')(session)
 var { extractShiftFromPdf } = require('./helpers/pdfExtractor')
-var { getUserByUsername, getNamesForUser, createUser, addNameToUser } = require('./db')
+var { getUserByUsername, getNamesForUser, createUser, addNameToUser,
+  saveOrder, getOrderTotals, getOrdersByPerson } = require('./db')
 var statusLog = require('./helpers/statusLog')
+var rateLimit = require('express-rate-limit')
+var { FieldAlreadyExistsError } = require('pdf-lib')
 
 var app = express()
 var LAST_LOADED_DAY = null
@@ -135,7 +138,6 @@ function checkActivitys(currentdata, data) {
       if (i !== -1) curData.splice(i, 1) // ✅ korrekt: curData
     }
   }
-
   return { neu, geaendert, geloescht, curData }
 }
 
@@ -186,8 +188,6 @@ async function refreshCheck() {
   // Gleiche Datei wie beim letzten Mal → nicht neu einlesen
   if (LAST_LOADED_DAY !== null && pick.file === LAST_LOADED_FILE) return
 
-
-
   var dir = path.join(__dirname, 'schedules', 'dailySchedule')
   var currentFile = path.join(dir, 'current.json')
   if (!fs.existsSync(UPCOMMING_PLANS_DIR)) return
@@ -210,6 +210,40 @@ async function refreshCheck() {
   LAST_LOADED_DAY = formatDateGerman(pdfDate)   // erst nach erfolgreichem Schreiben setzen
   LAST_LOADED_FILE = pick.file
 }
+
+function berlinDate() {
+  return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }) // YYYY-MM-DD
+}
+
+function isKantine(req) {
+  return !!(req.session && req.session.username &&
+    req.session.username.toLowerCase() === 'kantine')
+}
+
+
+var loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 Minuten
+  max: 10, // max. 10 Versuche pro IP
+  message: { success: false, error: 'Zu viele Login-Versuche, bitte später erneut versuchen.' },
+  standardHeaders: true,
+  legacyHeaders: false
+})
+
+var createUserLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 Minuten
+  max: 5, // max. 5 Registrierungen pro IP
+  message: { success: false, error: 'Zu viele Registrierungen, bitte später erneut versuchen.' },
+  standardHeaders: true,
+  legacyHeaders: false
+})
+
+var orderLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 30,
+  message: { success: false, error: 'Zu viele Anfragen, bitte kurz warten.' },
+  standardHeaders: true,
+  legacyHeaders: false
+})
 
 app.use(express.json({ limit: '25mb' })) // PDFs kommen als Base64 → können groß werden
 
@@ -271,7 +305,8 @@ var PUBLIC_POST_APIS = new Set([
   '/api/delete-schedule-entry',
   '/api/save-temporary-schedule',
   '/api/settings',
-  '/api/client-log'
+  '/api/client-log',
+    '/api/orders'
 ])
 
 app.use((req, res, next) => {
@@ -306,25 +341,6 @@ app.get('/', (req, res) => {
     return res.redirect('/views/dashboard.html')
   }
   return res.redirect('/views/dashboard.html')
-})
-
-var rateLimit = require('express-rate-limit')
-var { FieldAlreadyExistsError } = require('pdf-lib')
-
-var loginLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 Minuten
-  max: 10, // max. 10 Versuche pro IP
-  message: { success: false, error: 'Zu viele Login-Versuche, bitte später erneut versuchen.' },
-  standardHeaders: true,
-  legacyHeaders: false
-})
-
-var createUserLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 Minuten
-  max: 5, // max. 5 Registrierungen pro IP
-  message: { success: false, error: 'Zu viele Registrierungen, bitte später erneut versuchen.' },
-  standardHeaders: true,
-  legacyHeaders: false
 })
 
 app.post('/api/login', loginLimiter, async (req, res) => {
@@ -826,6 +842,49 @@ app.get('/api/import-not-working-persons', (req, res) => {
     }
 
     res.json(JSON.parse(data))
+  })
+})
+
+app.post('/api/orders', orderLimiter, (req, res) => {
+  try {
+    var { person, items } = req.body || {}
+    person = String(person || '').trim()
+
+    if (!person || person.length > 80 || !Array.isArray(items) || items.length > 50) {
+      return res.status(400).json({ success: false, error: 'Ungültige Bestellung' })
+    }
+
+    var clean = []
+    for (var it of items) {
+      var article = String((it && it.article) || '').trim()
+      var quantity = Number(it && it.quantity)
+      if (!article || article.length > 60 || !Number.isInteger(quantity) || quantity < 0 || quantity > 99) {
+        return res.status(400).json({ success: false, error: 'Ungültiger Artikel oder Menge' })
+      }
+      if (quantity > 0) clean.push({ article, quantity })
+    }
+
+    saveOrder(berlinDate(), person, clean) // Datum bestimmt der Server, nicht der Client
+    res.json({ success: true })
+  } catch (err) {
+    console.error(err)
+    res.status(500).json({ success: false, error: 'Speichern fehlgeschlagen' })
+  }
+})
+
+app.get('/api/orders/summary', (req, res) => {
+  if (!isKantine(req)) {
+    return res.status(403).json({ success: false, error: 'Keine Berechtigung' })
+  }
+  var date = /^\d{4}-\d{2}-\d{2}$/.test(req.query.date || '') ? req.query.date : berlinDate()
+  var totals = getOrderTotals(date)
+
+  res.json({
+    success: true,
+    date,
+    totalItems: totals.reduce((sum, t) => sum + t.total, 0),
+    totals,
+    orders: getOrdersByPerson(date)
   })
 })
 

@@ -6,7 +6,37 @@ function containsNumbers(str) {
     return /\d/.test(str);
 }
 
-function addNewRow(firstName, lastName) {
+function askForName() {
+    return new Promise((resolve) => {
+        const popup = document.getElementById("namePopup");
+        const form = document.getElementById("namePopupForm");
+        const firstInput = document.getElementById("popupFirstName");
+        const lastInput = document.getElementById("popupLastName");
+        let submitted = false;
+
+        firstInput.value = "";
+        lastInput.value = "";
+
+        form.onsubmit = () => { submitted = true; };
+        popup.onclose = () => {
+            resolve(submitted
+                ? { firstName: firstInput.value.trim(), lastName: lastInput.value.trim() }
+                : null);
+        };
+
+        popup.showModal();
+        firstInput.focus();
+    });
+}
+
+async function addNewRow(firstName, lastName) {
+    if (!firstName?.trim() && !lastName?.trim()) {
+        const result = await askForName();
+        if (!result) return; // abgebrochen
+        firstName = result.firstName;
+        lastName = result.lastName;
+    }
+
     var orderListNames = document.getElementById("nameList")
 
     var nameDiv = document.createElement("div");
@@ -15,10 +45,6 @@ function addNewRow(firstName, lastName) {
     nameDiv.textContent = `${lastName},${firstName}`
 
     orderListNames.appendChild(nameDiv)
-
-    // var rows = document.querySelectorAll('.tableRow');
-    // var lastRow = rows[rows.length - 1];
-    // lastRow.insertAdjacentHTML('afterend', finalRow)
 }
 
 function getContent() {
@@ -86,13 +112,14 @@ function addUpCounter() {
     });
 }
 
-function sendMail(element) {
+async function sendMail(element) {
     var sendMailFrom = element.parentElement.className
 
     if (sendMailFrom === 'mainFoodOrder') {
         var orderPerson = document.getElementById('orderPerson')
         var orderMenu = document.getElementById('orderMenu')
         var order = []
+        var items = []
         var orderLines = orderMenu.querySelectorAll('.orderLine')
         var mailTo = toMail(orderPerson.textContent);
 
@@ -100,10 +127,15 @@ function sendMail(element) {
             var article = line.querySelector('#article').textContent
             var amound = line.querySelector('#counterNumber').textContent
 
+            items.push({ article: article, quantity: Number(amound) })
+
             var line = article + ": " + amound
 
             order.push(line + '\n')
         })
+
+        var saved = await saveOrder(orderPerson.textContent.trim(), items)
+        if (!saved) return
 
         var headline = "Sie haben folgndes zum Essen bestellt"
 
@@ -225,4 +257,97 @@ function openCoffee() {
 
     homeSection.style.display = 'none'
     cafeBar.style.display = 'block'
+}
+
+async function saveOrder(person, items) {
+    try {
+        var res = await fetch('/api/orders', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ person: person, items: items })
+        })
+        var data = await res.json()
+        if (!res.ok || !data.success) throw new Error(data.error || 'HTTP ' + res.status)
+        return true
+    } catch (e) {
+        console.error('Bestellung konnte nicht gespeichert werden:', e)
+        alert('Die Bestellung konnte nicht gespeichert werden. Bitte erneut versuchen.')
+        return false
+    }
+}
+
+// Button nur für den Benutzer "Kantine" einblenden (die echte Prüfung macht der Server)
+async function showKantineButton() {
+    try {
+        var res = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
+        if (!res.ok) return
+        var me = await res.json()
+        if (me.success && String(me.username).toLowerCase() === 'kantine') {
+            document.getElementById('kantineBtn').hidden = false
+        }
+    } catch (e) { }
+}
+
+var overviewTimer = null
+
+function openOverview() {
+    document.getElementById('homeSection').style.display = 'none'
+    document.getElementById('orderOverview').style.display = 'block'
+
+    var dateInput = document.getElementById('overviewDate')
+    if (!dateInput.value) dateInput.value = new Date().toLocaleDateString('sv-SE') // YYYY-MM-DD
+
+    loadOverview(dateInput.value)
+    overviewTimer = setInterval(function () { loadOverview(dateInput.value) }, 30000)
+}
+
+function closeOverview() {
+    clearInterval(overviewTimer)
+    document.getElementById('orderOverview').style.display = 'none'
+    document.getElementById('homeSection').style.display = 'block'
+}
+
+function fillTable(tbody, rows, emptyText) {
+    tbody.textContent = ''
+    if (!rows.length) rows = [[emptyText, '']]
+    rows.forEach(function (cells) {
+        var tr = document.createElement('tr')
+        cells.forEach(function (c) {
+            var td = document.createElement('td')
+            td.textContent = c          // textContent statt innerHTML: Namen kommen von öffentlichen Eingaben
+            tr.appendChild(td)
+        })
+        tbody.appendChild(tr)
+    })
+}
+
+async function loadOverview(date) {
+    var totalsBody = document.getElementById('totalsBody')
+    var personsBody = document.getElementById('personsBody')
+
+    try {
+        var res = await fetch('/api/orders/summary?date=' + encodeURIComponent(date), { cache: 'no-store' })
+        var data = await res.json()
+        if (!res.ok || !data.success) throw new Error(data.error || 'HTTP ' + res.status)
+
+        document.getElementById('overviewTotalItems').textContent = data.totalItems
+
+        fillTable(totalsBody,
+            data.totals.map(function (t) { return [t.article, t.total] }),
+            'Keine Bestellungen')
+
+        var byPerson = new Map()
+        data.orders.forEach(function (o) {
+            if (!byPerson.has(o.person)) byPerson.set(o.person, [])
+            byPerson.get(o.person).push(o.quantity + '× ' + o.article)
+        })
+
+        document.getElementById('overviewPersonCount').textContent = byPerson.size
+        fillTable(personsBody,
+            Array.from(byPerson, function (e) { return [e[0], e[1].join(', ')] }),
+            'Keine Bestellungen')
+    } catch (e) {
+        console.error('Übersicht konnte nicht geladen werden:', e)
+        fillTable(totalsBody, [], 'Übersicht nicht verfügbar (bitte als Kantine einloggen)')
+    }
 }
