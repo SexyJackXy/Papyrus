@@ -2,16 +2,16 @@
 <html lang="de">
 
 <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta charset="utf-8">
-    <!-- <meta http-equiv="refresh" content="60" /> -->
-    <link rel="stylesheet" href="../styles/frame.css">
-    <link rel="stylesheet" href="../styles/responsiveStyle.css">
-    <link rel="stylesheet" href="../styles/catering.css">
-    <title>Papyrus</title>
-    <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
-    <script src="../scripts/core.js"></script>
-    <script src="../scripts/vesperListe.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="utf-8">
+  <!-- <meta http-equiv="refresh" content="60" /> -->
+  <link rel="stylesheet" href="../styles/frame.css">
+  <link rel="stylesheet" href="../styles/responsiveStyle.css">
+  <link rel="stylesheet" href="../styles/catering.css">
+  <title>Papyrus</title>
+  <link rel="icon" type="image/x-icon" href="../img/favicon.ico">
+  <script src="../scripts/core.js"></script>
+  <script src="../scripts/vesperListe.js"></script>
 </head>
 
 <body style="height: 100vh;">
@@ -27,9 +27,9 @@
       <h1 style="text-decoration: none;color: var(--color-text-on-primary);margin: 0;padding: 0;">Papyrus</h1>
     </div>
     <div class="navBar">
-      <!-- <a href="catering.html">
+      <a href="catering.html">
         <img src="../img/restaurant.png" alt="Versperliste" class="navLogo">
-      </a> -->
+      </a>
       <a href="dashboard.html">
         <img src="../img/hauptmenu.png" alt="Hauptmenü" class="navLogo">
       </a>
@@ -46,48 +46,160 @@
   </header>
 
   <main class="container" style="width: 100%;">
-    <h2>Vesperliste</h2>
+    <section id="homeSection">
+      <h2>Vesperliste</h2>
+      <div class="orderListNames" id="nameList"></div>
+      <div class="no-print" id="addTabelRow">
+        <img src="../img/plus.png" alt="+">
+      </div>
+      <dialog id="namePopup">
+        <form method="dialog" id="namePopupForm">
+          <h3>Bitte Namen eintragen</h3>
+          <label>Vorname<br><input type="text" id="popupFirstName" required></label>
+          <label>Nachname<br><input type="text" id="popupLastName" required></label>
+          <div style="
+            display: inline-flex;
+            gap: 0.6rem;
+            ">
+            <button type="submit" class="button">Übernehmen</button>
+            <button type="button" class="button"
+              onclick="document.getElementById('namePopup').close()">Abbrechen</button>
+          </div>
 
-    <table class="bestellListe">
-      <tr class="tableHead">
-        <th>Name</th>
-        <th>Nachname</th>
-        <th>Bestellung</th>
-        <th>Anzahl</th>
-      </tr>
-      <tr class="tableRow" id="row" style="display: none;">
-        <td><input type="text" id="forName"></td>
-        <td><input type="text" id="surrName"></td>
-        <td><input type="text" id="food"></td>
-        <td><input type="number" id="orderCount"></td>
-      </tr>
-    </table>
+        </form>
+      </dialog>
+      <div class="sidebarRight no-print" id="print">
+        <a>Drucken</a>
+      </div>
+      <div class="sidebarRight no-print kantineButton" id="kantineBtn" hidden onclick="openOverview()">
+        <a>Bestellübersicht</a>
+      </div>
+      <div class="sidebarLeft no-print">
+        <h2>Menü</h2>
+        <ul>
+          <li>Brötchen </li>
+          <li>Saitenwurst (Paar) </li>
+          <li>Rinderwurst (Stück) </li>
+          <li>Paprikawurst </li>
+          <li>Debreziner </li>
+          <li>Weißwurst </li>
+          <li>Brezel </li>
+          <li>Croissant </li>
+          <li>Natur Frischkäse </li>
+          <li>Marmelade </li>
+          <li>Süßersenf </li>
+          <li>Butter </li>
+        </ul>
+      </div>
+      <div class="sidebarLeft no-print mainCafe">
+        <h2>Bestellung Cafe Bar</h2>
+        <button class="button" onclick="openCoffee()"><A>ICH WILL KAFFEE</A></button>
+      </div>
+    </section>
 
-    <div class="no-print" id="addTabelRow">
-      <img src="../img/plus.png" alt="+">
-    </div>
-    <div class="sidebarRight no-print" id="print">
-      <a>drucken</a>
-    </div>
-    <div class="sidebarLeft no-print">
-      <h2>Menü</h2>
-      <ul>
-        <li>Brötchen </li>
-        <li>Saitenwurst (Paar) </li>
-        <li>Rinderwurst (Stück) </li>
-        <li>Paprikawurst </li>
-        <li>Debreziner </li>
-        <li>Weißwurst </li>
-        <li>Brezel </li>
-        <li>Croissant </li>
-        <li>Natur Frischkäse </li>
-        <li>Marmelade </li>
-        <li>Süßersenf </li>
-        <li>Butter </li>
-      </ul>
-    </div>
+    <section id="cafeBar">
+      <h2>Cafe Bar</h2>
+      <div class="orderCafe">
+        <h4>Datum: 01.12.2026</h4>
+        <div class="coffeeLine">
+          <a>Kaffee (Kanne):</a>
+          <div class="counter">
+            <div class="button" id="coffeDown">-</div>
+            <div class="number" id="coffeNumber">0</div>
+            <div class="button" id="coffeUp">+</div>
+          </div>
+        </div>
+
+        <div class="milkLine">
+          <a>Milch (Tüte):</a>
+          <div class="counter">
+            <div class="button" id="milkDown">-</div>
+            <div class="number" id="milkNumber">0</div>
+            <div class="button" id="milkUp">+</div>
+          </div>
+        </div>
+        <hr>
+        <h4>Veranstaltung</h4>
+        <div class="checkBoxLine" id="einsatz">
+          <input type="checkbox" name="einsatz" id="checkEinsatz" />
+          <label for="checkEinsatz">Einsatz</label>
+        </div>
+        <div class="checkBoxLine" id="besprechung">
+          <input type="checkbox" name="Besprechung" id="checkBesprechung" />
+          <label for="checkBesprechung">Besprechung:</label>
+          <select name="abteilung" id="abteilung">
+            <option value="opt1">Diensbesprechung</option>
+            <option value="opt2">Amt 37</option>
+            <option value="opt3">Amt 37.1</option>
+            <option value="opt4">Amt 37.2</option>
+            <option value="opt5">Amt 37.3</option>
+            <option value="opt6">Amt 37.4</option>
+            <option value="opt7">Amt 37.5</option>
+          </select>
+        </div>
+        <hr>
+        <button id="send" onclick="sendMail(this)"><a>Senden</a></button>
+      </div>
+    </section>
 
 
+    <section id="foodOrder">
+      <h2>Vesperliste</h2>
+      <div class="mainFoodOrder">
+        <h4>Bestellung für:</h4>
+        <a id="orderPerson">Mustermann, Max</a>
+        <div class="orderMenu" id="orderMenu">
+          <div class="orderLine"><a id="article">Brötchen</a></div>
+          <div class="orderLine"><a id="article">Saitenwurst (Paar)</a></div>
+          <div class="orderLine"><a id="article">Rinderwurst (Stück)</a></div>
+          <div class="orderLine"><a id="article">Paprikawurst</a></div>
+          <div class="orderLine"><a id="article">Debreziner</a></div>
+          <div class="orderLine"><a id="article">Weißwurst</a></div>
+          <div class="orderLine"><a id="article">Brezel</a></div>
+          <div class="orderLine"><a id="article">Croissant</a></div>
+          <div class="orderLine"><a id="article">Natur Frischkäse</a></div>
+          <div class="orderLine"><a id="article">Marmelade</a></div>
+          <div class="orderLine"><a id="article">Süßersenf</a></div>
+          <div class="orderLine"><a id="article">Butter</a></div>
+        </div>
+        <button id="send" onclick="sendMail(this)"><a>Senden</a></button>
+      </div>
+    </section>
+
+    <section id="orderOverview">
+      <h2>Bestellübersicht</h2>
+      <div class="overviewBox">
+        <div class="overviewHead">
+          <label for="overviewDate">Datum:</label>
+          <input type="date" id="overviewDate" onchange="loadOverview(this.value)">
+          <button class="overviewBtn"
+            onclick="loadOverview(document.getElementById('overviewDate').value)">Aktualisieren</button>
+          <button class="overviewBtn" onclick="closeOverview()">Zurück</button>
+        </div>
+
+        <h4>Gesamt: <span id="overviewTotalItems">0</span> Artikel</h4>
+        <table class="overviewTable">
+          <thead>
+            <tr>
+              <th>Artikel</th>
+              <th>Anzahl</th>
+            </tr>
+          </thead>
+          <tbody id="totalsBody"></tbody>
+        </table>
+
+        <h4>Bestellungen je Person (<span id="overviewPersonCount">0</span>)</h4>
+        <table class="overviewTable">
+          <thead>
+            <tr>
+              <th>Person</th>
+              <th>Bestellung</th>
+            </tr>
+          </thead>
+          <tbody id="personsBody"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 </body>
 
@@ -96,6 +208,10 @@
   var printText = document.getElementById('print')
 
   document.addEventListener("DOMContentLoaded", async () => {
+    addUpCounter();
+    setOrder();
+    showKantineButton();
+    loadHTMLonLoad();
     var assignments = await window.Dienste.loadContent();
     if (!assignments || !assignments.length) return;
 

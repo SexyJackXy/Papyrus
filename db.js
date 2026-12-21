@@ -26,6 +26,16 @@ db.exec(`
     last_name  TEXT NOT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
   );
+
+  CREATE TABLE IF NOT EXISTS orders (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_date TEXT NOT NULL,
+    person     TEXT NOT NULL,
+    article    TEXT NOT NULL,
+    quantity   INTEGER NOT NULL CHECK (quantity > 0),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (order_date, person, article)
+  );
 `);
 
 function getUserByUsername(username) {
@@ -69,6 +79,66 @@ function updatePasswordHash(userId, passwordHash) {
   db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(passwordHash, userId);
 }
 
+var saveOrderTx = db.transaction(function (date, person, items) {
+  db.prepare("DELETE FROM orders WHERE order_date = ? AND person = ?").run(date, person);
+  var ins = db.prepare(
+    "INSERT INTO orders (order_date, person, article, quantity) VALUES (?, ?, ?, ?)"
+  );
+  items.forEach(function (i) {
+    ins.run(date, person, i.article, i.quantity);
+  });
+});
+
+function saveOrder(date, person, items) {
+  saveOrderTx(date, person, items);
+}
+
+function getOrderTotals(date) {
+  return db
+    .prepare(
+      "SELECT article, SUM(quantity) AS total FROM orders WHERE order_date = ? GROUP BY article ORDER BY article"
+    )
+    .all(date);
+}
+
+function getOrdersByPerson(date) {
+  return db
+    .prepare(
+      "SELECT person, article, quantity FROM orders WHERE order_date = ? ORDER BY person, article"
+    )
+    .all(date);
+}
+
+var saveOrderTx = db.transaction(function (date, person, items) {
+  db.prepare("DELETE FROM orders WHERE order_date = ? AND person = ?").run(date, person);
+  var ins = db.prepare(
+    "INSERT INTO orders (order_date, person, article, quantity) VALUES (?, ?, ?, ?)"
+  );
+  items.forEach(function (i) {
+    ins.run(date, person, i.article, i.quantity);
+  });
+});
+
+function saveOrder(date, person, items) {
+  saveOrderTx(date, person, items);
+}
+
+function getOrderTotals(date) {
+  return db
+    .prepare(
+      "SELECT article, SUM(quantity) AS total FROM orders WHERE order_date = ? GROUP BY article ORDER BY article"
+    )
+    .all(date);
+}
+
+function getOrdersByPerson(date) {
+  return db
+    .prepare(
+      "SELECT person, article, quantity FROM orders WHERE order_date = ? ORDER BY person, article"
+    )
+    .all(date);
+}
+
 module.exports = {
   db,
   getUserByUsername,
@@ -78,4 +148,7 @@ module.exports = {
   addNameToUser,
   getAllUsersWithNames,
   updatePasswordHash,
+  saveOrder,
+  getOrderTotals,
+  getOrdersByPerson,
 };
