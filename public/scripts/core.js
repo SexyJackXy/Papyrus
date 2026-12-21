@@ -208,27 +208,28 @@ async function loadContent() {
 
   if (settings.showArbeitsdienste === false) {
     var station = document.getElementById('showStation')
-    station.style.display = 'none'
+    if (station) station.style.display = 'none'
   }
 
   if (settings.showDuty === false) {
     var activityPlan = document.querySelector('.activityPlan')
     var activityDialog = document.getElementById('activityDialog')
-    activityDialog.style.display = 'none'
-    activityPlan.style.display = 'none'
-    console.log(activityPlan)
+    if (activityDialog) activityDialog.style.display = 'none'
+    if (activityPlan) activityPlan.style.display = 'none'
   }
+
   if (settings.showWachabteilung === false) {
     var workShores = document.getElementById('teamUsed')
-    workShores.style.display = 'none'
+    if (workShores) workShores.style.display = 'none'
   }
+
   if (settings.switchAppearance === true) {
 
   }
 
 
   try {
-    if (pageName === 'index.html' || pageName === 'dashboard.html') {
+    if (pageName === 'index.html' || pageName === 'dashboard.html' || pageName === 'catering.html') {
       res = await fetch('/api/latest-schedule', { cache: 'no-store' })
     } else if (pageName === 'temporaryPlan.html') {
       res = await fetch('/api/latest-temporary-schedule', { cache: 'no-store' })
