@@ -50,9 +50,6 @@
     <section id="homeSection">
       <h2>Vesperliste</h2>
       <div class="orderListNames" id="nameList"></div>
-      <div class="no-print" id="addTabelRow">
-        <img src="../img/plus.png" alt="+">
-      </div>
       <dialog id="namePopup">
         <form method="dialog" id="namePopupForm">
           <h3>Bitte Namen eintragen</h3>
@@ -69,21 +66,18 @@
 
         </form>
       </dialog>
-      <div class="sidebarRight no-print" id="print">
-        <a>Drucken</a>
-      </div>
       <div class="sidebarRight no-print kantineButton" id="kantineBtn" hidden onclick="openOverview()">
         <a>Bestellübersicht</a>
       </div>
       <div class="sidebarLeft no-print">
         <h2>Menü</h2>
         <ul>
-          <li><a id="article">Brötchen</a></a><a id="price">0,35€</a></li>
+          <li><a id="article">Kaiserbrötchen</a></a><a id="price">0,35€</a></li>
           <li><a id="article">Saitenwurst (Paar)</a><a id="price">1,90€</a></li>
           <li><a id="article">Rinderwurst (Stück)</a><a id="price">2,10€</a></li>
-          <li><a id="article">Paprikawurst</a><a id="price">2,60€</a></li>
-          <li><a id="article">Debreziner</a><a id="price">1,80€</a></li>
-          <li><a id="article">Weißwurst</a><a id="price">2,80€</a></li>
+          <li><a id="article">Paprikawurst (Stück)</a><a id="price">2,60€</a></li>
+          <li><a id="article">Debreziner (Paar)</a><a id="price">1,80€</a></li>
+          <li><a id="article">Weißwurst (Paar)</a><a id="price">2,80€</a></li>
           <li><a id="article">Brezel</a><a id="price">1,10€</a></li>
           <li><a id="article">Croissant</a><a id="price">0,90€</a></li>
           <li><a id="article">Natur Frischkäse</a><a id="price">0,30€</a></li>
@@ -96,13 +90,13 @@
           <li><a id="article">Senf</a><a id="price">0,10€</a></li>
         </ul>
       </div>
-      <div class="sidebarLeft no-print mainCafe">
+      <!-- <div class="sidebarLeft no-print mainCafe">
         <h2>Bestellung Cafe Bar</h2>
         <button class="button" onclick="openCoffee()"><A>ICH WILL KAFFEE</A></button>
-      </div>
+      </div> -->
     </section>
 
-    <section id="cafeBar">
+    <!-- <section id="cafeBar">
       <h2>Cafe Bar</h2>
       <div class="orderCafe">
         <h4>Datum: 01.12.2026</h4>
@@ -145,8 +139,7 @@
         <hr>
         <button id="send" onclick="sendMail(this)"><a>Senden</a></button>
       </div>
-    </section>
-
+    </section> -->
 
     <section id="foodOrder">
       <h2>Vesperliste</h2>
@@ -207,6 +200,9 @@
           </thead>
           <tbody id="personsBody"></tbody>
         </table>
+        <div class="sidebarRight no-print" id="print">
+          <a>Drucken</a>
+        </div>
       </div>
     </section>
   </main>
@@ -217,14 +213,16 @@
   var printText = document.getElementById('print')
 
   document.addEventListener("DOMContentLoaded", async () => {
-    addUpCounter();
+    // addUpCounter();
     setOrder();
     showKantineButton();
     loadHTMLonLoad();
     var assignments = await window.Dienste.loadContent();
-    if (!assignments || !assignments.length) return;
 
-    loadShift(assignments)
+    if (assignments && assignments.length) {
+      await loadShift(assignments)
+    }
+    await loadStaff()
   });
 
   addTabelRow.addEventListener("click", () => addNewRow('', ''));

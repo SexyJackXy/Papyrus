@@ -4,7 +4,7 @@
 
 .orderListNames {
     display: grid;
-    grid-template-columns: repeat(3, 150px);
+    grid-template-columns: repeat(6, 150px);
     grid-auto-rows: 50px;
     gap: 0.6rem;
     width: max-content;

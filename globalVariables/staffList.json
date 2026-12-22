@@ -1,0 +1,21 @@
+[
+  { "lastName": "Becker", "firstName": "Julia" },
+  { "lastName": "Burchart", "firstName": "Desiree" },
+  { "lastName": "Eger", "firstName": "Steffen" },
+  { "lastName": "Felleisen", "firstName": "Leonie" },
+  { "lastName": "Häffner", "firstName": "Nadine" },
+  { "lastName": "Helleis", "firstName": "Martin" },
+  { "lastName": "Holder", "firstName": "Katja" },
+  { "lastName": "Horch", "firstName": "Ilka" },
+  { "lastName": "Jachmann", "firstName": "Tim" },
+  { "lastName": "Jakob", "firstName": "Jürgen" },
+  { "lastName": "Klenk", "firstName": "Andreas" },
+  { "lastName": "Kreß", "firstName": "Fabian" },
+  { "lastName": "Kühner", "firstName": "Michaela" },
+  { "lastName": "Mildner", "firstName": "Kevin" },
+  { "lastName": "Nowak", "firstName": "Nicole" },
+  { "lastName": "Pfeifer", "firstName": "Uwe" },
+  { "lastName": "Saller", "firstName": "Roland" },
+  { "lastName": "Schoch", "firstName": "Caren" },
+  { "lastName": "Walter", "firstName": "Hans-Peter" }
+]

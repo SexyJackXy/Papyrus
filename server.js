@@ -72,7 +72,8 @@ function isPublicRequest(req) {
     req.path.startsWith('/styles/') ||
     req.path.startsWith('/img/') ||
     req.path.startsWith('/scripts/') ||
-    req.path.startsWith('/upcoming-plans/')
+    req.path.startsWith('/upcoming-plans/') ||
+    req.path.startsWith('/globalVariables/')
   ) {
     return true
   }
@@ -316,6 +317,7 @@ var PUBLIC_GET_APIS = new Set([
   '/api/load-upcoming-plans',
   '/api/yesterday-schedule',
   '/api/import-not-working-persons',
+    '/api/staff-list',
   '/api/users',
   '/api/me/'
 ])
@@ -953,6 +955,18 @@ app.get('/api/orders/summary', (req, res) => {
     totals,
     orders: getOrdersByPerson(date)
   })
+})
+
+app.get('/api/staff-list', (req, res) => {
+  try {
+    var file = path.join(__dirname, 'globalVariables', 'staffList.json')
+    if (!fs.existsSync(file)) return res.json([])
+    var data = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''))
+    res.json(data)
+  } catch (e) {
+    console.error('staffList.json konnte nicht gelesen werden:', e)
+    res.status(500).json({ success: false, error: 'Personalliste nicht lesbar' })
+  }
 })
 
 var PORT = process.env.PORT || 3000

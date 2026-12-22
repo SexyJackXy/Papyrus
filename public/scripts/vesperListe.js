@@ -1,9 +1,21 @@
 var cookies = 'dienste_csv'
 var MAIL_TO = 'Yannick.Pilz@heilbronn.de' // hier die Empfängeradresse eintragen
-var sign = "\n \n Die ist eine Automatisierte Email" + "\n" + "Mit freundlichen Grüßen" + "\n" + "Pia"
+var sign = "\n \n Die ist eine Automatisierte Email" + "\n" + "Mit einem gruß aus der Küche" + "\n" + "Ihr Kantinen Personal"
 
 function containsNumbers(str) {
     return /\d/.test(str);
+}
+
+function formatDateGerman(timestamp) {
+    var date = new Date(timestamp);
+    var monate = [
+        "Januar", "Februar", "März", "April", "Mai", "Juni",
+        "Juli", "August", "September", "Oktober", "November", "Dezember"
+    ];
+    var tag = String(date.getDate()).padStart(2, '0');
+    var monat = monate[date.getMonth()];
+    var jahr = date.getFullYear();
+    return `${tag} ${monat} ${jahr}`;
 }
 
 function askForName() {
@@ -42,7 +54,7 @@ async function addNewRow(firstName, lastName) {
     var nameDiv = document.createElement("div");
     nameDiv.className = "nameDiv"
     nameDiv.id = "nameDiv"
-    nameDiv.textContent = `${lastName},${firstName}`
+    nameDiv.textContent = `${lastName}, ${firstName}`
 
     orderListNames.appendChild(nameDiv)
 }
@@ -78,39 +90,60 @@ async function loadShift(data) {
     })
 }
 
-function addUpCounter() {
-    var coffeDown = document.getElementById("coffeDown");
-    var coffeNumber = document.getElementById("coffeNumber");
-    var coffeeUp = document.getElementById("coffeUp");
-    var milkDown = document.getElementById("milkDown");
-    var milkNumber = document.getElementById("milkNumber");
-    var milkUp = document.getElementById("milkUp");
+async function loadStaff() {
+    try {
+        var res = await fetch('/api/staff-list', { cache: 'no-store' })
+        if (!res.ok) return
+        var names = await res.json()
 
+        var existing = new Set(
+            Array.from(document.querySelectorAll('#nameList .nameDiv'))
+                .map(el => el.textContent.trim())
+        )
 
-    coffeDown.addEventListener("click", function () {
-        var n = Number(coffeNumber.textContent);
-        if (n > 0) {
-            coffeNumber.textContent = n - 1;
-        }
-    });
-
-    coffeeUp.addEventListener("click", function () {
-        var n = Number(coffeNumber.textContent);
-        coffeNumber.textContent = n + 1;
-    });
-
-    milkDown.addEventListener("click", function () {
-        var n = Number(milkNumber.textContent);
-        if (n > 0) {
-            milkNumber.textContent = n - 1;
-        }
-    });
-
-    milkUp.addEventListener("click", function () {
-        var n = Number(milkNumber.textContent);
-        milkNumber.textContent = n + 1;
-    });
+        names.forEach(function (n) {
+            var label = n.lastName + ',' + n.firstName
+            if (existing.has(label)) return
+            addNewRow(n.firstName, n.lastName)
+        })
+    } catch (e) {
+        console.warn('Statische Namensliste konnte nicht geladen werden:', e)
+    }
 }
+
+// function addUpCounter() {
+//     var coffeDown = document.getElementById("coffeDown");
+//     var coffeNumber = document.getElementById("coffeNumber");
+//     var coffeeUp = document.getElementById("coffeUp");
+//     var milkDown = document.getElementById("milkDown");
+//     var milkNumber = document.getElementById("milkNumber");
+//     var milkUp = document.getElementById("milkUp");
+
+
+//     coffeDown.addEventListener("click", function () {
+//         var n = Number(coffeNumber.textContent);
+//         if (n > 0) {
+//             coffeNumber.textContent = n - 1;
+//         }
+//     });
+
+//     coffeeUp.addEventListener("click", function () {
+//         var n = Number(coffeNumber.textContent);
+//         coffeNumber.textContent = n + 1;
+//     });
+
+//     milkDown.addEventListener("click", function () {
+//         var n = Number(milkNumber.textContent);
+//         if (n > 0) {
+//             milkNumber.textContent = n - 1;
+//         }
+//     });
+
+//     milkUp.addEventListener("click", function () {
+//         var n = Number(milkNumber.textContent);
+//         milkNumber.textContent = n + 1;
+//     });
+// }
 
 async function sendMail(element) {
     var sendMailFrom = element.parentElement.className
@@ -158,11 +191,11 @@ async function sendMail(element) {
         var mainText = "Es wurden in der Kaffeebar folgende gegenstände genommen: \n"
 
         var subject = "[PAPYRUS] Bestellung in der Kaffebar"
-        var body = "Kaffee: " + coffee + "\r\nMilch: " + milk +"\n"
+        var body = "Kaffee: " + coffee + "\r\nMilch: " + milk + "\n"
 
         var secondaryText = "\n Diese waren für folgenden Anlass:"
 
-        if (einsatz)  mailText = mainText + body + secondaryText + "\r\nVeranstaltung: Einsatz" + sign
+        if (einsatz) mailText = mainText + body + secondaryText + "\r\nVeranstaltung: Einsatz" + sign
         if (besprechung) mailText = mainText + body + secondaryText + "\r\nVeranstaltung: Besprechung (" + abteilungText + ")" + sign
 
 
@@ -171,33 +204,48 @@ async function sendMail(element) {
             "?subject=" + encodeURIComponent(subject) +
             "&body=" + encodeURIComponent(mailText)
     }
+
+    window.location.href = "catering.html"
 }
 
-function setOrder() {
+async function setOrder() {
+    var res = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
+    if (!res.ok) return
+    var me = await res.json()
+
     var nameList = document.getElementById("nameList")
+    var timestamp = new Date();
+    var kantineLogedIn = me.success && String(me.username).toLowerCase() === 'kantine'
+    var happyHour = timestamp.getHours() + ":" + timestamp.getMinutes();
+
+    console.log(kantineLogedIn)
 
     nameList.addEventListener("click", function (event) {
-        var personalCard = event.target.closest(".nameDiv")
-        var orderPerson = personalCard.textContent
-        var homeSection = document.getElementById("homeSection")
-        var foodOrder = document.getElementById("foodOrder")
-
-        if (orderPerson) {
-            homeSection.style.display = "none"
-            foodOrder.style.display = "block"
+        if (happyHour > "8:00" && kantineLogedIn === false) {
+            console.log("Sorry du darfst nichts mehr bestellen.")
         }
+        else {
+            var personalCard = event.target.closest(".nameDiv")
+            var orderPerson = personalCard.textContent
+            var homeSection = document.getElementById("homeSection")
+            var foodOrder = document.getElementById("foodOrder")
 
-        var orderName = document.getElementById("orderPerson")
-        orderName.textContent = orderPerson
+            if (orderPerson) {
+                homeSection.style.display = "none"
+                foodOrder.style.display = "block"
+            }
 
+            var orderName = document.getElementById("orderPerson")
+            orderName.textContent = orderPerson
+        }
     })
 }
 
-function loadHTMLonLoad() {
-    console.log("Loading HTML ...")
-    var orderMenu = document.getElementById('orderMenu')
 
+function loadHTMLonLoad() {
+    var orderMenu = document.getElementById('orderMenu')
     var orderLines = orderMenu.querySelectorAll('.orderLine')
+
     orderLines.forEach(line => {
         line.appendChild(creatingCounterDiv()) // pro Zeile ein neuer Counter
     })

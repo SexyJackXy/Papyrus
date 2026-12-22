@@ -603,11 +603,13 @@ async function importNotWorkingPeople() {
 
 // Blendet alle Elemente mit data-auth="required" nur für eingeloggte Nutzer ein
 async function applyAuthVisibility() {
+  var userForSettings = ['wals', 'admin', 'root']
   var required = document.querySelectorAll('[data-auth="required"]')
   var guestOnly = document.querySelectorAll('[data-auth="guest"]')
   if (!required.length && !guestOnly.length) return
 
   var loggedIn = false
+  var username = ''
   try {
     var res = await fetch('/api/me', {
       credentials: 'same-origin',
@@ -616,12 +618,18 @@ async function applyAuthVisibility() {
     if (res.ok) {
       var data = await res.json()
       loggedIn = !!data.success
+      username = (data.username || '').toLowerCase()
     }
   } catch (e) {
     return // Netzwerkfehler -> Ausgangszustand lassen
   }
 
-  required.forEach(el => { el.hidden = !loggedIn })
+  var canEditSettings = loggedIn && userForSettings.includes(username)
+
+  required.forEach(el => {
+    var isSettingsLink = el.matches('a[href$="settings.html"]')
+    el.hidden = isSettingsLink ? !canEditSettings : !loggedIn
+  })
   guestOnly.forEach(el => { el.hidden = loggedIn })
 }
 
