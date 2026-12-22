@@ -146,98 +146,50 @@ async function loadStaff() {
 // }
 
 async function sendMail(element) {
-    var sendMailFrom = element.parentElement.className
+    var orderPerson = document.getElementById('orderPerson')
+    var orderMenu = document.getElementById('orderMenu')
+    var order = []
+    var items = []
+    var orderLines = orderMenu.querySelectorAll('.orderLine')
+    var mailTo = toMail(orderPerson.textContent);
 
-    if (sendMailFrom === 'mainFoodOrder') {
-        var orderPerson = document.getElementById('orderPerson')
-        var orderMenu = document.getElementById('orderMenu')
-        var order = []
-        var items = []
-        var orderLines = orderMenu.querySelectorAll('.orderLine')
-        var mailTo = toMail(orderPerson.textContent);
+    orderLines.forEach(line => {
+        var article = line.querySelector('#article').textContent
+        var amound = line.querySelector('#counterNumber').textContent
 
-        orderLines.forEach(line => {
-            var article = line.querySelector('#article').textContent
-            var amound = line.querySelector('#counterNumber').textContent
+        items.push({ article: article, quantity: Number(amound) })
 
-            items.push({ article: article, quantity: Number(amound) })
+        var line = article + ": " + amound
 
-            var line = article + ": " + amound
+        order.push(line + '\n')
+    })
 
-            order.push(line + '\n')
-        })
+    var saved = await saveOrder(orderPerson.textContent.trim(), items)
+    if (!saved) return
 
-        var saved = await saveOrder(orderPerson.textContent.trim(), items)
-        if (!saved) return
-
-        var headline = "Sie haben folgndes zum Essen bestellt"
-
-        window.location.href = "mailto:" + mailTo +
-            "?subject=" + encodeURIComponent("[PAPYRUS] Ihre Vesper bestellung von Heute") +
-            "&body=" + encodeURIComponent(headline + '\n' + order + sign)
-    }
-    else {
-        var mailText
-
-        var coffee = Number(document.getElementById("coffeNumber").textContent)
-        var milk = Number(document.getElementById("milkNumber").textContent)
-
-        var einsatz = document.getElementById('checkEinsatz').checked        // true / false
-        var besprechung = document.getElementById('checkBesprechung').checked // true / false
-
-        var abteilung = document.getElementById('abteilung')
-        var abteilungText = abteilung.options[abteilung.selectedIndex].text   // z. B. "Amt 37.1"
-
-        var mainText = "Es wurden in der Kaffeebar folgende gegenstände genommen: \n"
-
-        var subject = "[PAPYRUS] Bestellung in der Kaffebar"
-        var body = "Kaffee: " + coffee + "\r\nMilch: " + milk + "\n"
-
-        var secondaryText = "\n Diese waren für folgenden Anlass:"
-
-        if (einsatz) mailText = mainText + body + secondaryText + "\r\nVeranstaltung: Einsatz" + sign
-        if (besprechung) mailText = mainText + body + secondaryText + "\r\nVeranstaltung: Besprechung (" + abteilungText + ")" + sign
-
-
-
-        window.location.href = "mailto:" + MAIL_TO +
-            "?subject=" + encodeURIComponent(subject) +
-            "&body=" + encodeURIComponent(mailText)
-    }
 
     window.location.href = "catering.html"
 }
 
 async function setOrder() {
     var res = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store' })
-    if (!res.ok) return
-    var me = await res.json()
+    var me = res.ok ? await res.json() : { success: false }
 
     var nameList = document.getElementById("nameList")
-    var timestamp = new Date();
     var kantineLogedIn = me.success && String(me.username).toLowerCase() === 'kantine'
-    var happyHour = timestamp.getHours() + ":" + timestamp.getMinutes();
-
-    console.log(kantineLogedIn)
 
     nameList.addEventListener("click", function (event) {
-        if (happyHour > "8:00" && kantineLogedIn === false) {
-            console.log("Sorry du darfst nichts mehr bestellen.")
-        }
-        else {
-            var personalCard = event.target.closest(".nameDiv")
-            var orderPerson = personalCard.textContent
-            var homeSection = document.getElementById("homeSection")
-            var foodOrder = document.getElementById("foodOrder")
+        var personalCard = event.target.closest(".nameDiv")
+        if (!personalCard) return
 
-            if (orderPerson) {
-                homeSection.style.display = "none"
-                foodOrder.style.display = "block"
-            }
-
-            var orderName = document.getElementById("orderPerson")
-            orderName.textContent = orderPerson
+        if (new Date().getHours() >= 8 && kantineLogedIn === false) {
+            alert("Sorry du darfst nichts mehr bestellen.")
+            return
         }
+
+        document.getElementById("homeSection").style.display = "none"
+        document.getElementById("foodOrder").style.display = "block"
+        document.getElementById("orderPerson").textContent = personalCard.textContent
     })
 }
 
@@ -292,7 +244,7 @@ function normalize(s) {
         .replace(/\s+/g, "-");
 }
 
-function toMail(name, domain = "mail.de") {
+function toMail(name, domain = "heilbronn.de") {
     const parts = name.split(",");
     if (parts.length !== 2) throw new Error(`Ungültiges Namensformat: "${name}"`);
     const [nachname, vorname] = parts.map(s => normalize(s.trim()));

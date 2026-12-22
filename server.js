@@ -12,6 +12,7 @@ var { extractShiftFromPdf } = require('./helpers/pdfExtractor')
 var { getUserByUsername, getNamesForUser, createUser, addNameToUser,
   saveOrder, getOrderTotals, getOrdersByPerson } = require('./db')
 var statusLog = require('./helpers/statusLog')
+var { sendOrderMail } = require('./helpers/mail')
 var rateLimit = require('express-rate-limit')
 var { FieldAlreadyExistsError } = require('pdf-lib')
 
@@ -316,10 +317,9 @@ var PUBLIC_GET_APIS = new Set([
   '/api/load-settings',
   '/api/load-upcoming-plans',
   '/api/yesterday-schedule',
-  '/api/import-not-working-persons',
-    '/api/staff-list',
+  '/api/staff-list',
   '/api/users',
-  '/api/me/'
+  '/api/me'
 ])
 
 var PUBLIC_POST_APIS = new Set([
@@ -407,8 +407,9 @@ app.post('/api/logout', (req, res) => {
 })
 
 app.get('/api/me', (req, res) => {
+  console.log(req,res)
   if (!req.session || !req.session.userId) {
-    return res.status(401).json({ success: false })
+    return res.json({ success: false })
   }
   var names = getNamesForUser(req.session.userId)
   res.json({ success: true, username: req.session.username, names })
@@ -844,10 +845,10 @@ app.get('/api/load-settings', (req, res) => {
 
 app.post('/api/export-not-working-person', (req, res) => {
   try {
-    var outputDir = path.join(__dirname, 'exportedPersons')
+    var outputDir = path.join(__dirname, 'schedules', 'dailySchedule')
     if (!fs.existsSync(outputDir)) fs.mkdirSync(outputDir)
 
-    var filePath = path.join(outputDir, 'exportedPersons.json')
+    var filePath = path.join(outputDir, 'current.json')
     var json = fs.existsSync(filePath)
       ? JSON.parse(fs.readFileSync(filePath, 'utf-8'))
       : []
@@ -859,23 +860,6 @@ app.post('/api/export-not-working-person', (req, res) => {
     console.error(err)
     res.status(500).json({ success: false, error: err.message })
   }
-})
-
-app.get('/api/import-not-working-persons', (req, res) => {
-  var filePath = path.join(
-    __dirname,
-    'exportedPersons',
-    'exportedPersons.json'
-  )
-
-  fs.readFile(filePath, 'utf-8', (err, data) => {
-    if (err) {
-      if (err.code === 'ENOENT') return res.json([])
-      return res.status(500).json({ success: false, error: 'Lesefehler' })
-    }
-
-    res.json(JSON.parse(data))
-  })
 })
 
 app.get('/api/status', (req, res) => {
@@ -935,6 +919,11 @@ app.post('/api/orders', orderLimiter, (req, res) => {
 
     saveOrder(berlinDate(), person, clean) // Datum bestimmt der Server, nicht der Client
     res.json({ success: true })
+
+    if (clean.length > 0) {
+      sendOrderMail(person, clean)
+        .catch(e => console.error('Mailversand fehlgeschlagen:', e.message))
+    }
   } catch (err) {
     console.error(err)
     res.status(500).json({ success: false, error: 'Speichern fehlgeschlagen' })

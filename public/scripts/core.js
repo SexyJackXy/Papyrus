@@ -493,8 +493,6 @@ function renderAssignments(assignment) {
     var t = document.querySelector('.freeTeamSpace')
     t.style.display = 'flex'
   }
-
-  importNotWorkingPeople()
 }
 
 var dnd = window.DragAndDrop
@@ -557,10 +555,9 @@ async function logout() {
 
 async function exportNotWorkingPeople(movedEl) {
   var parent = movedEl.parentElement
-  var departmentShort = parent.parentElement.id
   var person = movedEl.textContent.trim()
 
-  var data = { name: person, department: departmentShort, role: null, present: "true" }
+  var data = { name: person, role: "Frei" }
 
   try {
     var res = await fetch('/api/export-not-working-person', {
@@ -574,30 +571,6 @@ async function exportNotWorkingPeople(movedEl) {
     }
   } catch (e) {
     console.error('Export fehlgeschlagen:', e)
-  }
-}
-
-async function importNotWorkingPeople() {
-  var res = await fetch('/api/import-not-working-persons', {
-    credentials: 'include' // oder 'same-origin'
-  })
-  var result = await res.json()
-
-  if (result.length > 0) {
-    var poolParent = document.getElementById('teamFree')
-    var freeTeam = poolParent.querySelector('#innerTeam')
-
-    result.forEach(({ department, name }) => {
-      if (!name) return
-
-      var div = document.createElement('div')
-      div.className = 'card'
-      div.setAttribute('draggable', !reservedNames.includes(name))
-      div.innerHTML = name
-      div.setAttribute('id', department)
-      freeTeam.appendChild(div)
-      return
-    })
   }
 }
 

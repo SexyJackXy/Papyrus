@@ -213,7 +213,6 @@
   var printText = document.getElementById('print')
 
   document.addEventListener("DOMContentLoaded", async () => {
-    // addUpCounter();
     setOrder();
     showKantineButton();
     loadHTMLonLoad();
@@ -225,7 +224,6 @@
     await loadStaff()
   });
 
-  addTabelRow.addEventListener("click", () => addNewRow('', ''));
   printText.addEventListener("click", () => print());
 </script>
 
