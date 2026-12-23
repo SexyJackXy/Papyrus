@@ -606,20 +606,6 @@ async function applyAuthVisibility() {
   guestOnly.forEach(el => { el.hidden = loggedIn })
 }
 
-async function reversePreviousStep() {
-  var resetResponse = await fetch('/api/reset-schedule', { method: 'POST' })
-  if (!resetResponse.ok) {
-    var body = await resetResponse.json().catch(() => ({}))
-    throw new Error(body.error || `HTTP ${resetResponse.status}`)
-  }
-
-  localStorage.removeItem(cookies)
-
-  loadContent()
-
-  window.location.reload()
-}
-
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', applyAuthVisibility)
 } else {
